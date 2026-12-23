@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ikea:bed-1", "retailer": "ikea", "sku": "bed-1", "name": "Test Bed",
+    "category": "bed", "layer": "obstacle", "widthMm": 1600, "depthMm": 2000,
+    "heightMm": 900, "defaultFrontClearanceMm": 0,
+    "sourceUrl": "https://www.ikea.com/gb/en/p/test-bed-123", "lastVerifiedAt": "2026-01-01"
+  },
+  {
+    "id": "jysk:wardrobe-2", "retailer": "jysk", "sku": "wardrobe-2", "name": "Test Wardrobe",
+    "category": "wardrobe", "layer": "obstacle", "widthMm": 1200, "depthMm": 600,
+    "heightMm": 2000, "defaultFrontClearanceMm": 600,
+    "sourceUrl": "https://www.jysk.co.uk/test-wardrobe", "lastVerifiedAt": "2026-01-01"
+  }
+]
