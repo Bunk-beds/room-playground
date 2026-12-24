@@ -16,7 +16,7 @@ test.describe("board persistence across reload", () => {
         const boards = JSON.parse(localStorage.getItem(boardsKey) ?? "[]") as { id: string; name: string }[];
         return boards.find((b) => b.id === localStorage.getItem(activeKey))?.name === name;
       },
-      [BOARDS_KEY, ACTIVE_KEY, "Renamed Kitchen 42"],
+      [BOARDS_KEY, ACTIVE_KEY, "Renamed Kitchen 42"] as [string, string, string],
     );
 
     await page.reload();
@@ -26,7 +26,7 @@ test.describe("board persistence across reload", () => {
         const boards = JSON.parse(localStorage.getItem(boardsKey) ?? "[]") as { id: string; name: string }[];
         return boards.find((b) => b.id === localStorage.getItem(activeKey))?.name;
       },
-      [BOARDS_KEY, ACTIVE_KEY],
+      [BOARDS_KEY, ACTIVE_KEY] as [string, string],
     );
     expect(active).toBe("Renamed Kitchen 42");
   });
@@ -111,7 +111,7 @@ const furnitureLabels = (page: import("@playwright/test").Page) =>
 async function waitForBoardCount(page: import("@playwright/test").Page, count: number) {
   await page.waitForFunction(
     ([key, count]) => (JSON.parse(localStorage.getItem(key) ?? "[]") as unknown[]).length === count,
-    [BOARDS_KEY, count],
+    [BOARDS_KEY, count] as [string, number],
   );
 }
 
@@ -121,7 +121,7 @@ async function waitForStoredName(page: import("@playwright/test").Page, name: st
       const boards = JSON.parse(localStorage.getItem(boardsKey) ?? "[]") as { id: string; name: string }[];
       return boards.find((b) => b.id === localStorage.getItem(activeKey))?.name === name;
     },
-    [BOARDS_KEY, ACTIVE_KEY, name],
+    [BOARDS_KEY, ACTIVE_KEY, name] as [string, string, string],
   );
 }
 
@@ -136,6 +136,6 @@ async function waitForStoredFurniture(page: import("@playwright/test").Page, cou
       }[];
       return boards.find((b) => b.id === localStorage.getItem(activeKey))?.plan.furniture.length === count;
     },
-    [BOARDS_KEY, ACTIVE_KEY, count],
+    [BOARDS_KEY, ACTIVE_KEY, count] as [string, string, number],
   );
 }

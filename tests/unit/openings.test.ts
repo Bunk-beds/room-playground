@@ -128,12 +128,12 @@ describe("pillarPolygon", () => {
   });
 
   it("is null when xMm is missing", () => {
-    const { xMm: _omit, ...noX } = pillar;
+    const noX = { ...pillar, xMm: undefined };
     expect(pillarPolygon(noX)).toBeNull();
   });
 
   it("is null when yMm is missing", () => {
-    const { yMm: _omit, ...noY } = pillar;
+    const noY = { ...pillar, yMm: undefined };
     expect(pillarPolygon(noY)).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe("pillarPolygon", () => {
   });
 
   it("defaults depth to width when depthMm is omitted", () => {
-    const { depthMm: _omit, ...noDepth } = pillar;
+    const noDepth = { ...pillar, depthMm: undefined };
     const poly = pillarPolygon(noDepth)!;
     expect(poly).toHaveLength(4);
     expect(Math.max(...poly.map((p) => p.y)) - Math.min(...poly.map((p) => p.y))).toBe(400);
