@@ -20,7 +20,7 @@ import {
   resizeAlongWall,
   snapAngleDeg,
 } from "@/engine/elementEdit";
-import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho } from "@/engine/wallEdit";
+import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
 import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
 import { displayToMm, formatDimension } from "@/engine/units";
 import { FurnitureShape } from "./FurnitureArt";
@@ -284,7 +284,6 @@ export function RoomCanvas({
     y: (p.y - view.y) / view.scale,
   });
 
-  const wallLenMm = (w: RoomWall) => Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
   const setCursor = (c: string) => {
     const el = stageRef.current?.container();
     if (el) el.style.cursor = c;
@@ -332,7 +331,7 @@ export function RoomCanvas({
     }
     const wall = displayPlan.walls.find((w) => w.wallId === el.wallId);
     if (!wall) return;
-    const len = wallLenMm(wall);
+    const len = wallLengthMm(wall);
     const u = { x: (wall.endMm.x - wall.startMm.x) / (len || 1), y: (wall.endMm.y - wall.startMm.y) / (len || 1) };
     let patch: Partial<ArchitecturalElement>;
     if (d.kind === "move") {
@@ -412,7 +411,7 @@ export function RoomCanvas({
   const startLengthEdit = (wallId: string) => {
     const w = plan.walls.find((x) => x.wallId === wallId);
     if (!w) return;
-    const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
+    const len = wallLengthMm(w);
     const inUnits = plan.unitsDisplay === "m" ? len / 1000 : plan.unitsDisplay === "cm" ? len / 10 : len / 25.4;
     setEditValue(String(Math.round(inUnits * 10) / 10));
     setEditingWallId(wallId);
@@ -1004,7 +1003,7 @@ export function RoomCanvas({
             {/* skirting board: thin strip inside each wall */}
             <Group listening={false}>
               {displayPlan.walls.map((w) => {
-                const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
+                const len = wallLengthMm(w);
                 if (len < 1) return null;
                 const u = { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
                 let n = { x: -u.y, y: u.x };
@@ -1080,7 +1079,7 @@ export function RoomCanvas({
             ))}
             {displayPlan.walls.map((w) => {
               const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
-              const len = Math.round(Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y));
+              const len = wallLengthMm(w);
               const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
               const dl = Math.hypot(dir.x, dir.y) || 1;
               const text = formatDimension(len, plan.unitsDisplay);
@@ -1311,7 +1310,7 @@ export function RoomCanvas({
                     onElementChange(selectedElement.id, {
                       wallId: e.target.value,
                       offsetMm: wall
-                        ? clampWallOffset(selectedElement.offsetMm ?? 0, selectedElement.widthMm, wallLenMm(wall))
+                        ? clampWallOffset(selectedElement.offsetMm ?? 0, selectedElement.widthMm, wallLengthMm(wall))
                         : selectedElement.offsetMm,
                     });
                   }}
@@ -1333,7 +1332,7 @@ export function RoomCanvas({
                   max={Math.max(
                     0,
                     Math.round(
-                      (wallLenMm(plan.walls.find((w) => w.wallId === selectedElement.wallId) ?? plan.walls[0]!) -
+                      (wallLengthMm(plan.walls.find((w) => w.wallId === selectedElement.wallId) ?? plan.walls[0]!) -
                         selectedElement.widthMm) /
                         10,
                     ),
@@ -1344,7 +1343,7 @@ export function RoomCanvas({
                     if (!Number.isFinite(cm)) return;
                     const wall = plan.walls.find((w) => w.wallId === selectedElement.wallId) ?? plan.walls[0]!;
                     onElementChange(selectedElement.id, {
-                      offsetMm: Math.round(clampWallOffset(cm * 10, selectedElement.widthMm, wallLenMm(wall))),
+                      offsetMm: Math.round(clampWallOffset(cm * 10, selectedElement.widthMm, wallLengthMm(wall))),
                     });
                   }}
                   style={{ width: 56 }}
@@ -1366,7 +1365,7 @@ export function RoomCanvas({
                 if (!Number.isFinite(cm)) return;
                 const wall = plan.walls.find((w) => w.wallId === selectedElement.wallId);
                 const maxCm =
-                  selectedElement.type === "pillar" ? 2500 : Math.min(2500, Math.round(wallLenMm(wall ?? plan.walls[0]!) / 10));
+                  selectedElement.type === "pillar" ? 2500 : Math.min(2500, Math.round(wallLengthMm(wall ?? plan.walls[0]!) / 10));
                 onElementChange(selectedElement.id, {
                   widthMm: Math.min(maxCm, Math.max(10, Math.round(cm))) * 10,
                 });
