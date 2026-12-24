@@ -4,7 +4,9 @@ dist/
 test-results/
 playwright-report/
 .env
-*.local.npm-cache/
+*.local
+.npm-cache/
+
 .pw-browsers/
 test-results/
 coverage/
