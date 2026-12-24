@@ -40,3 +40,16 @@ test.describe("core planning flow", () => {
     await expect(page2.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 });
+
+test.describe("tablet viewport", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+
+  test("catalog, canvas and sharing work by touch", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByLabel("Furniture catalog")).toBeVisible();
+    await page.getByRole("button", { name: /MALM bed/i }).first().tap();
+    await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
+    await page.getByRole("button", { name: "Share / Export" }).tap();
+    await expect(page.getByLabel("Share link (plan embedded in the URL)")).toBeVisible();
+  });
+});
