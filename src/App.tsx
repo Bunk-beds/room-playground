@@ -28,9 +28,9 @@ function themeFromStorage(): "light" | "dark" {
 }
 
 export default function App() {
-  const { state, actions } = useRoomStore(useMemo(initialPlan, []));
+  const { state, actions } = useRoomStore(useMemo(() => initialPlan(), []));
   const { plan, selectedId, showClearances } = state;
-  const [theme, setTheme] = useState<"light" | "dark">(themeFromStorage);
+  const [theme, setTheme] = useState<"light" | "dark">(() => themeFromStorage());
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -211,7 +211,7 @@ export default function App() {
       {showShareModal && (
         <ShareExportModal
           plan={plan}
-          stageRef={stageRef.current}
+          stageRef={stageRef}
           onImport={actions.setPlan}
           onClose={() => setShowShareModal(false)}
         />

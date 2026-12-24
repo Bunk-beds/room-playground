@@ -1,5 +1,5 @@
 import type { DisplayUnits, RoomContext, RoomPlan } from "@/types/room";
-import { ROOM_PRESETS, type RoomPresetKey } from "@/engine/roomPresets";
+import { type RoomPresetKey } from "@/engine/roomPresets";
 
 interface RoomContextPanelProps {
   plan: RoomPlan;

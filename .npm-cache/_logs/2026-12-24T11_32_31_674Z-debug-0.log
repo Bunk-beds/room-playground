@@ -1,0 +1,69 @@
+0 verbose cli /DATA/dsh/node/bin/node /DATA/dsh/node/bin/npm
+1 info using npm@11.21.3
+2 info using node@v24.23.0
+3 silly config load:file:/DATA/dsh/node/lib/node_modules/npm/npmrc
+4 silly config load:file:/root/new skill test/room-playground/.npmrc
+5 silly config load:file:/root/.npmrc
+6 silly config load:file:/DATA/dsh/node/etc/npmrc
+7 verbose title npm install @vitest/coverage-v8
+8 verbose argv "install" "--save-dev" "@vitest/coverage-v8" "--no-audit" "--no-fund"
+9 verbose logfile logs-max:10 dir:/root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_32_31_674Z-
+10 verbose logfile /root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_32_31_674Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:2348810240 maxSize:587202560 maxEntrySize:293601280
+13 silly idealTree buildDeps
+14 silly fetch manifest @vitest/coverage-v8@*
+15 silly packumentCache full:https://registry.npmjs.org/@vitest%2fcoverage-v8 cache-miss
+16 http fetch GET 200 https://registry.npmjs.org/@vitest%2fcoverage-v8 124ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/@vitest%2fcoverage-v8 set size:undefined disposed:false
+18 silly fetch manifest vitest@^2.1.8
+19 silly packumentCache full:https://registry.npmjs.org/vitest cache-miss
+20 http fetch GET 200 https://registry.npmjs.org/vitest 71ms (cache miss)
+21 silly packumentCache full:https://registry.npmjs.org/vitest set size:undefined disposed:false
+22 silly fetch manifest vitest@5.1.2
+23 silly packumentCache full:https://registry.npmjs.org/vitest cache-miss
+24 http cache https://registry.npmjs.org/vitest 10ms (cache hit)
+25 silly packumentCache full:https://registry.npmjs.org/vitest set size:2332712 disposed:false
+26 silly fetch manifest jsdom@^25.0.1
+27 silly packumentCache full:https://registry.npmjs.org/jsdom cache-miss
+28 http fetch GET 200 https://registry.npmjs.org/jsdom 49ms (cache miss)
+29 silly packumentCache full:https://registry.npmjs.org/jsdom set size:undefined disposed:false
+30 verbose stack Error: unable to resolve dependency tree
+30 verbose stack     at #failPeerConflict (/DATA/dsh/node/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js:1575:25)
+30 verbose stack     at #loadPeerSet (/DATA/dsh/node/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js:1541:33)
+30 verbose stack     at async #buildDepStep (/DATA/dsh/node/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js:1015:15)
+30 verbose stack     at async Arborist.buildIdealTree (/DATA/dsh/node/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js:180:7)
+30 verbose stack     at async Promise.all (index 1)
+30 verbose stack     at async Arborist.reify (/DATA/dsh/node/lib/node_modules/npm/node_modules/@npmcli/arborist/lib/arborist/reify.js:118:5)
+30 verbose stack     at async Install.exec (/DATA/dsh/node/lib/node_modules/npm/lib/commands/install.js:158:5)
+30 verbose stack     at async Npm.exec (/DATA/dsh/node/lib/node_modules/npm/lib/npm.js:193:9)
+30 verbose stack     at async module.exports (/DATA/dsh/node/lib/node_modules/npm/lib/cli/entry.js:67:5)
+31 error code ERESOLVE
+32 error ERESOLVE unable to resolve dependency tree
+33 error
+34 error While resolving: room-playground@0.1.0
+34 error Found: vitest@2.1.9
+34 error node_modules/vitest
+34 error   dev vitest@"^2.1.8" from the root project
+34 error
+34 error Could not resolve dependency:
+34 error peer vitest@"5.1.2" from @vitest/coverage-v8@5.1.2
+34 error node_modules/@vitest/coverage-v8
+34 error   dev @vitest/coverage-v8@"*" from the root project
+34 error
+34 error Fix the upstream dependency conflict, or retry this command with --force or --legacy-peer-deps to accept an incorrect (and potentially broken) dependency resolution.
+35 error
+35 error
+35 error For a full report see:
+35 error /root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_32_31_674Z-eresolve-report.txt
+36 silly unfinished npm timer reify 1798111951861
+37 silly unfinished npm timer reify:loadTrees 1798111951863
+38 silly unfinished npm timer idealTree:buildDeps 1798111951926
+39 silly unfinished npm timer idealTree:#root 1798111951927
+40 verbose cwd /root/new skill test/room-playground
+41 verbose os Linux 7.0.2-6-pve
+42 verbose node v24.23.0
+43 verbose npm  v11.21.3
+44 verbose exit 1
+45 verbose code 1
+46 error A complete log of this run can be found in: /root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_32_31_674Z-debug-0.log

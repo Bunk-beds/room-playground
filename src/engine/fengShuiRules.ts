@@ -149,7 +149,10 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
     const beds = plan.furniture.filter((f) => f.category === "bed");
     if (!beds.length) break;
     const bedCenter = { x: beds[0]!.xMm, y: beds[0]!.yMm };
-    const blocked = obstaclePolys.some((o) => segmentBlocks(plan, corner, bedCenter, o.poly));
+    // the bed itself must not block its own sightline check
+    const blocked = obstaclePolys.some(
+      (o) => o.item.instanceId !== beds[0]!.instanceId && segmentBlocks(plan, corner, bedCenter, o.poly),
+    );
     if (!blocked) {
       formSchool -= 4;
       findings.push(finding("fs.sharp-corner", "warning", "A sharp room corner points toward the bed", "Reposition the bed or soften the corner so it does not aim at the sleeping zone.", [beds[0]!.instanceId]));

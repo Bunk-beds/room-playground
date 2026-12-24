@@ -1,0 +1,37 @@
+0 verbose cli /DATA/dsh/node/bin/node /DATA/dsh/node/bin/npm
+1 info using npm@11.21.3
+2 info using node@v24.23.0
+3 silly config load:file:/DATA/dsh/node/lib/node_modules/npm/npmrc
+4 silly config load:file:/root/new skill test/room-playground/.npmrc
+5 silly config load:file:/root/.npmrc
+6 silly config load:file:/DATA/dsh/node/etc/npmrc
+7 verbose title npm install globals
+8 verbose argv "install" "--save-dev" "globals" "--no-audit" "--no-fund"
+9 verbose logfile logs-max:10 dir:/root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_31_22_803Z-
+10 verbose logfile /root/new skill test/room-playground/.npm-cache/_logs/2026-12-24T11_31_22_803Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:2348810240 maxSize:587202560 maxEntrySize:293601280
+13 silly idealTree buildDeps
+14 silly fetch manifest globals@*
+15 silly packumentCache full:https://registry.npmjs.org/globals cache-miss
+16 http fetch GET 200 https://registry.npmjs.org/globals 116ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/globals set size:undefined disposed:false
+18 silly placeDep ROOT globals@17.15.1 OK for: room-playground@0.1.0 want: *
+19 silly reify moves {}
+20 http cache globals@https://registry.npmjs.org/globals/-/globals-17.15.1.tgz 0ms (cache hit)
+21 silly tarball no local data for globals@https://registry.npmjs.org/globals/-/globals-17.15.1.tgz. Extracting by manifest.
+22 http fetch GET 200 https://registry.npmjs.org/globals/-/globals-17.15.1.tgz 35ms (cache miss)
+23 silly ADD node_modules/globals
+24 warn install-scripts 4 packages have install scripts not yet covered by allowScripts:
+24 warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+24 warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
+24 warn install-scripts   esbuild@0.25.12 (postinstall: node install.js)
+24 warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
+24 warn install-scripts
+24 warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+25 verbose cwd /root/new skill test/room-playground
+26 verbose os Linux 7.0.2-6-pve
+27 verbose node v24.23.0
+28 verbose npm  v11.21.3
+29 verbose exit 0
+30 info ok

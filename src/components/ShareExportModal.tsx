@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import type Konva from "konva";
 import type { RoomPlan } from "@/types/room";
 import { downloadPlanJson, encodePlanToHash, parsePlanJson } from "@/state/persistence";
 
 interface ShareExportModalProps {
   plan: RoomPlan;
-  stageRef: Konva.Stage | null;
+  stageRef: RefObject<Konva.Stage | null>;
   onImport: (plan: RoomPlan) => void;
   onClose: () => void;
 }
@@ -33,8 +33,9 @@ export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExp
   };
 
   const exportPng = () => {
-    if (!stageRef) return setImportError("Canvas is not ready yet.");
-    const url = stageRef.toDataURL({ mimeType: "image/png", pixelRatio: 2 });
+    const stage = stageRef.current;
+    if (!stage) return setImportError("Canvas is not ready yet.");
+    const url = stage.toDataURL({ mimeType: "image/png", pixelRatio: 2 });
     const a = document.createElement("a");
     a.href = url;
     a.download = "room-plan.png";

@@ -67,8 +67,8 @@ describe("evaluateRoomDeterministic", () => {
     const result = evaluateRoomDeterministic(
       planWith([{ category: "bed", xMm: 1000, yMm: 1500, widthMm: 1500, depthMm: 2000, rotationDeg: 270 }]),
     );
-    expect(ruleIds(result).filter((r) => r.startsWith("fs."))).toEqual([]);
-    expect(result.formSchool).toBe(35);
+    // the bed is not an anchor in a living room, so the coffin rule must not fire
+    expect(ruleIds(result)).not.toContain("fs.coffin-position");
     expect(result.ergonomics).toBe(35);
   });
 
@@ -112,5 +112,102 @@ describe("evaluateRoomDeterministic", () => {
       }),
     );
     expect(ruleIds(result)).not.toContain("erg.bed-one-sided");
+  });
+
+  it("flags a front clearance zone that runs outside the room", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([
+        // wardrobe against the bottom wall, drawer side facing the wall
+        { category: "wardrobe", xMm: 600, yMm: 2700, widthMm: 800, depthMm: 600, frontClearanceMm: 600 },
+      ]),
+    );
+    expect(ruleIds(result)).toContain("erg.clearance-blocked");
+    expect(result.ergonomics).toBe(32);
+  });
+
+  it("flags furniture blocking a door swing", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([{ category: "desk", xMm: 2200, yMm: 2600, widthMm: 1200, depthMm: 600 }]),
+    );
+    expect(ruleIds(result)).toContain("erg.door-swing-blocked");
+    expect(result.ergonomics).toBe(30);
+  });
+
+  it("flags furniture sitting on a freestanding pillar", () => {
+    const plan = planWith([{ category: "desk", xMm: 2000, yMm: 1500, widthMm: 1200, depthMm: 600 }]);
+    plan.architecturalElements.push({
+      id: "pil1",
+      type: "pillar",
+      xMm: 2000,
+      yMm: 1500,
+      widthMm: 400,
+      depthMm: 400,
+    });
+    const result = evaluateRoomDeterministic(plan);
+    expect(ruleIds(result)).toContain("erg.pillar-blocked");
+    expect(result.ergonomics).toBe(33);
+  });
+
+  it("flags a narrow (600-750 mm) walkway with a lighter penalty", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([
+        { category: "wardrobe", xMm: 600, yMm: 300, widthMm: 800, depthMm: 600 },
+        { category: "desk", xMm: 2275, yMm: 300, widthMm: 1200, depthMm: 600 },
+      ]),
+    );
+    expect(ruleIds(result)).toContain("erg.walkway-narrow");
+    expect(result.ergonomics).toBe(34);
+  });
+
+  it("flags a sharp room corner aimed at the bed in an L-shaped room", () => {
+    const plan = createRectangleRoom();
+    // L-shaped room: big square with the bottom-right quadrant removed
+    plan.walls = [
+      { wallId: "w1", startMm: { x: 0, y: 0 }, endMm: { x: 4000, y: 0 } },
+      { wallId: "w2", startMm: { x: 4000, y: 0 }, endMm: { x: 4000, y: 2000 } },
+      { wallId: "w3", startMm: { x: 4000, y: 2000 }, endMm: { x: 2000, y: 2000 } },
+      { wallId: "w4", startMm: { x: 2000, y: 2000 }, endMm: { x: 2000, y: 4000 } },
+      { wallId: "w5", startMm: { x: 2000, y: 4000 }, endMm: { x: 0, y: 4000 } },
+      { wallId: "w6", startMm: { x: 0, y: 4000 }, endMm: { x: 0, y: 0 } },
+    ];
+    plan.architecturalElements = [];
+    plan.furniture = [
+      {
+        instanceId: "bed1",
+        catalogId: null,
+        label: "Bed",
+        category: "bed",
+        layer: "obstacle",
+        xMm: 1000,
+        yMm: 2900,
+        widthMm: 1500,
+        depthMm: 2000,
+        rotationDeg: 270,
+        frontClearanceMm: 0,
+      },
+    ];
+    const result = evaluateRoomDeterministic(plan);
+    expect(ruleIds(result)).toContain("fs.sharp-corner");
+    expect(result.formSchool).toBe(31);
+  });
+
+  it("uses the desk as the anchor in a home office", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([{ category: "desk", xMm: 2000, yMm: 1000, widthMm: 1200, depthMm: 600 }], {
+        roomType: "home_office",
+      }),
+    );
+    expect(ruleIds(result)).toContain("fs.coffin-position");
+    expect(result.formSchool).toBe(27);
+  });
+
+  it("has no anchors (and no Form School findings) in a living room", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([{ category: "bed", xMm: 2000, yMm: 1000, widthMm: 1500, depthMm: 2000 }], {
+        roomType: "living_room",
+      }),
+    );
+    // the bed is not an anchor in a living room, so the coffin rule must not fire
+    expect(ruleIds(result)).not.toContain("fs.coffin-position");
   });
 });

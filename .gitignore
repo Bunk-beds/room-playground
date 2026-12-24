@@ -7,3 +7,4 @@ playwright-report/
 *.local.npm-cache/
 .pw-browsers/
 test-results/
+coverage/

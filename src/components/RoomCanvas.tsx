@@ -141,6 +141,9 @@ export function RoomCanvas({
   // Refit when the room geometry changes shape (preset switch), not on every edit.
   const geomKey = plan.walls.map((w) => `${w.wallId}:${w.startMm.x},${w.startMm.y},${w.endMm.x},${w.endMm.y}`).join("|");
   useEffect(() => {
+    // Refitting the viewport when the room shape or container changes is a deliberate
+    // sync of user-adjustable view state; it runs once per geometry change, not per edit.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geomKey, size.w, size.h]);

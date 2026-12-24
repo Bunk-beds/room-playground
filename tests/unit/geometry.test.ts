@@ -6,8 +6,10 @@ import {
   doorSwingPolygon,
   furnitureCorners,
   minGapMm,
+  pillarPolygon,
   pointInRoom,
   polygonsOverlap,
+  radiatorPolygon,
   segmentIntersectsPolygon,
   validateRoomPolygon,
 } from "@/engine/geometry";
@@ -212,5 +214,58 @@ describe("detectCollisions", () => {
     const plan = createRectangleRoom();
     plan.furniture = [item({ instanceId: "desk1", xMm: 800, yMm: 500 })];
     expect(detectCollisions(plan)).toEqual([]);
+  });
+});
+
+describe("radiatorPolygon", () => {
+  const radiator = {
+    id: "rad1",
+    type: "radiator" as const,
+    wallId: "w2", // right wall (4000,0)->(4000,3000)
+    offsetMm: 1000,
+    widthMm: 800,
+    depthMm: 200,
+  };
+
+  it("protrudes into the room from the wall", () => {
+    const plan = createRectangleRoom();
+    const poly = radiatorPolygon(plan, radiator)!;
+    expect(poly).not.toBeNull();
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    expect(Math.min(...xs)).toBe(3800);
+    expect(Math.max(...xs)).toBe(4000);
+    expect(Math.min(...ys)).toBe(1000);
+    expect(Math.max(...ys)).toBe(1800);
+  });
+
+  it("is null for zero protrusion or an unknown wall", () => {
+    const plan = createRectangleRoom();
+    expect(radiatorPolygon(plan, { ...radiator, depthMm: 0 })).toBeNull();
+    expect(radiatorPolygon(plan, { ...radiator, wallId: "nope" })).toBeNull();
+  });
+});
+
+describe("pillarPolygon", () => {
+  it("builds a rectangle at the given point", () => {
+    const poly = pillarPolygon({
+      id: "pil1",
+      type: "pillar",
+      xMm: 2000,
+      yMm: 1500,
+      widthMm: 400,
+      depthMm: 400,
+    })!;
+    expect(poly).not.toBeNull();
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    expect(Math.min(...xs)).toBe(1800);
+    expect(Math.max(...xs)).toBe(2200);
+    expect(Math.min(...ys)).toBe(1300);
+    expect(Math.max(...ys)).toBe(1700);
+  });
+
+  it("is null without coordinates", () => {
+    expect(pillarPolygon({ id: "pil1", type: "pillar", widthMm: 400, depthMm: 400 })).toBeNull();
   });
 });

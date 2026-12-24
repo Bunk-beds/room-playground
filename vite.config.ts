@@ -19,5 +19,12 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     include: ["tests/unit/**/*.test.ts", "tests/unit/**/*.test.tsx"],
+    coverage: {
+      provider: "v8",
+      include: ["src/engine/**", "api/**"],
+      // server.ts is the local dev runner, not production code
+      exclude: ["api/server.ts", "api/node-shims.d.ts"],
+      thresholds: { branches: 85, lines: 85, functions: 85, statements: 85 },
+    },
   },
 });
