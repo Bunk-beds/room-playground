@@ -8,6 +8,7 @@ import {
   removeVertexAt,
   roomVertices,
   setWallLength,
+  snapVertexOrtho,
   wallLengthMm,
 } from "@/engine/wallEdit";
 
@@ -53,13 +54,79 @@ describe("setWallLength", () => {
     expect(wallLengthMm(setWallLength(plan, id, 99999)[0]!)).toBe(25000);
   });
 
-  it("leaves other walls untouched", () => {
+  it("shifts the perpendicular next wall and the closing wall, leaving the far wall untouched", () => {
     const plan = rectangle();
     const before = plan.walls.map((w) => ({ ...w }));
     const walls = setWallLength(plan, plan.walls[0]!.wallId, 4500);
-    for (let i = 1; i < walls.length; i++) {
-      expect(walls[i]).toEqual(before[i]);
+    expect(walls[3]).toEqual(before[3]);
+    expect(walls[1]!.startMm).toEqual({ x: 4500, y: 0 });
+    expect(walls[1]!.endMm).toEqual({ x: 4500, y: 3000 });
+    expect(walls[2]!.startMm).toEqual({ x: 4500, y: 3000 });
+    expect(walls[2]!.endMm).toEqual({ x: 0, y: 3000 });
+    expectClosedChain({ ...plan, walls });
+  });
+
+  it("on a rectangle's top wall keeps all 4 corners orthogonal (rectangle stays a rectangle)", () => {
+    const plan = rectangle();
+    const walls = setWallLength(plan, plan.walls[0]!.wallId, 5000);
+    // Resized walls take the new length; the perpendicular wall keeps its length.
+    expect(wallLengthMm(walls[0]!)).toBe(5000);
+    expect(wallLengthMm(walls[1]!)).toBe(3000);
+    expect(wallLengthMm(walls[2]!)).toBe(5000);
+    expect(wallLengthMm(walls[3]!)).toBe(3000);
+    // Every adjacent pair is still perpendicular, not a trapezoid.
+    for (let i = 0; i < walls.length; i++) {
+      const a = walls[i]!;
+      const b = walls[(i + 1) % walls.length]!;
+      const dot =
+        (a.endMm.x - a.startMm.x) * (b.endMm.x - b.startMm.x) +
+        (a.endMm.y - a.startMm.y) * (b.endMm.y - b.startMm.y);
+      expect(Math.abs(dot)).toBe(0);
     }
+    expectClosedChain({ ...plan, walls });
+    // Shrinking behaves the same.
+    const shrunk = setWallLength(plan, plan.walls[0]!.wallId, 3000);
+    expect(wallLengthMm(shrunk[1]!)).toBe(3000);
+    expect(shrunk[1]!.startMm).toEqual({ x: 3000, y: 0 });
+    expect(shrunk[2]!.startMm).toEqual({ x: 3000, y: 3000 });
+    expectClosedChain({ ...plan, walls: shrunk });
+  });
+
+  it("with a non-perpendicular next wall only moves its start, keeping the chain closed", () => {
+    const plan: RoomPlan = {
+      ...rectangle(),
+      walls: [
+        { wallId: "a", startMm: { x: 0, y: 0 }, endMm: { x: 4000, y: 0 } },
+        { wallId: "b", startMm: { x: 4000, y: 0 }, endMm: { x: 5000, y: 3000 } },
+        { wallId: "c", startMm: { x: 5000, y: 3000 }, endMm: { x: 0, y: 3000 } },
+        { wallId: "d", startMm: { x: 0, y: 3000 }, endMm: { x: 0, y: 0 } },
+      ],
+    };
+    const walls = setWallLength(plan, "a", 5000);
+    expect(walls[1]!.startMm).toEqual({ x: 5000, y: 0 });
+    expect(walls[1]!.endMm).toEqual({ x: 5000, y: 3000 });
+    expectClosedChain({ ...plan, walls });
+  });
+});
+
+describe("snapVertexOrtho", () => {
+  // Corner (4000, 0): neighbours are (0, 0) via the incoming wall and
+  // (4000, 3000) via the outgoing wall.
+  const corner = () => rectangle().walls[0]!.endMm;
+
+  it("snaps X and Y to neighbouring vertices within threshold", () => {
+    const plan = rectangle();
+    expect(snapVertexOrtho(plan, corner(), { x: 4030, y: 40 })).toEqual({ x: 4000, y: 0 });
+    expect(snapVertexOrtho(plan, corner(), { x: 30, y: 2990 })).toEqual({ x: 0, y: 3000 });
+  });
+
+  it("snaps each axis independently and leaves points outside threshold alone", () => {
+    const plan = rectangle();
+    expect(snapVertexOrtho(plan, corner(), { x: 4030, y: 200 })).toEqual({ x: 4000, y: 200 });
+    expect(snapVertexOrtho(plan, corner(), { x: 4200, y: 40 })).toEqual({ x: 4200, y: 0 });
+    expect(snapVertexOrtho(plan, corner(), { x: 4200, y: 200 })).toEqual({ x: 4200, y: 200 });
+    expect(snapVertexOrtho(plan, corner(), { x: 4030, y: 40 }, 20)).toEqual({ x: 4030, y: 40 });
+    expect(snapVertexOrtho(plan, { x: 999, y: 999 }, { x: 4030, y: 40 })).toEqual({ x: 4030, y: 40 });
   });
 });
 
