@@ -8,13 +8,11 @@ import {
   pillarPolygon,
   pointInRoom,
   radiatorPolygon,
-  rotatePoint,
   roomCentroid,
   wallSpan,
   type Pt,
 } from "@/engine/geometry";
 import {
-  clampFurnitureDim,
   clampWallOffset,
   normalizeDeg,
   resizeAlongWall,
@@ -168,7 +166,7 @@ export function RoomCanvas({
     baseY: number;
     last: Partial<ArchitecturalElement>;
   } | null>(null);
-  const xfDragRef = useRef<{ id: string; kind: "rotate" | "width" | "depth"; last: Partial<PlacedFurniture> } | null>(null);
+  const xfDragRef = useRef<{ id: string; last: Partial<PlacedFurniture>; anchor: { x: number; y: number } } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
   // Without a design key, keep the theme's schematic look; user colors win when present.
@@ -356,9 +354,11 @@ export function RoomCanvas({
     if (d && Object.keys(d.last).length > 0) onElementChange(d.id, d.last);
   };
 
-  // --- furniture rotate / resize handles (task-6) --------------------------
-  const startFurnDrag = (item: PlacedFurniture, kind: "rotate" | "width" | "depth") => {
-    xfDragRef.current = { id: item.instanceId, kind, last: {} };
+  // --- furniture rotate handle (task-6; edge resize handles removed per UX directive) ---
+  const startFurnDrag = (item: PlacedFurniture, node: Konva.Node) => {
+    // anchor = the badge's prop position; Konva's drag moves it, we snap it back
+    // each frame so the disc stays welded above the item.
+    xfDragRef.current = { id: item.instanceId, last: {}, anchor: { x: node.x(), y: node.y() } };
     setCursor("grabbing");
   };
 
@@ -370,26 +370,17 @@ export function RoomCanvas({
     if (!item) return;
     const vx = p.x - item.xMm;
     const vy = p.y - item.yMm;
-    let patch: Partial<PlacedFurniture>;
-    if (d.kind === "rotate") {
-      // handle sits at local (0, -r): world offset is (r·sinθ, -r·cosθ)
-      const deg = normalizeDeg(snapAngleDeg((Math.atan2(vx, -vy) * 180) / Math.PI));
-      patch = { rotationDeg: Math.round(deg) };
-    } else {
-      const axis =
-        d.kind === "width" ? rotatePoint({ x: 1, y: 0 }, item.rotationDeg) : rotatePoint({ x: 0, y: 1 }, item.rotationDeg);
-      const extent = snapEnabled ? snap(2 * Math.abs(vx * axis.x + vy * axis.y)) : 2 * Math.abs(vx * axis.x + vy * axis.y);
-      patch = d.kind === "width" ? { widthMm: clampFurnitureDim(extent) } : { depthMm: clampFurnitureDim(extent) };
-    }
-    d.last = patch;
-    setLiveTransform({ id: d.id, patch });
-    node.position({ x: 0, y: 0 });
+    // badge orbits the item center; snapAngleDeg gives the 15° magnetic snap
+    const deg = normalizeDeg(snapAngleDeg((Math.atan2(vx, -vy) * 180) / Math.PI));
+    d.last = { rotationDeg: Math.round(deg) };
+    setLiveTransform({ id: d.id, patch: d.last });
+    node.position(d.anchor);
   };
 
   const onFurnDragEnd = (node: Konva.Node) => {
     const d = xfDragRef.current;
     xfDragRef.current = null;
-    node.position({ x: 0, y: 0 });
+    if (d) node.position(d.anchor);
     setLiveTransform(null);
     setCursor("");
     if (d && Object.keys(d.last).length > 0) onItemTransform(d.id, d.last);
@@ -651,7 +642,7 @@ export function RoomCanvas({
         )}
         {selected && (
           <Group>
-            {/* rotate handle above the back edge; drag orbits the item center */}
+            {/* rotation badge above the back edge; drag orbits the item center */}
             <Line
               points={[0, -item.depthMm / 2, 0, -(item.depthMm / 2 + 220)]}
               stroke={pal.select}
@@ -659,13 +650,19 @@ export function RoomCanvas({
               opacity={0.7}
               listening={false}
             />
-            <Line
-              points={[0, -(item.depthMm / 2 + 259), 0, -(item.depthMm / 2 + 261)]}
-              stroke={pal.select}
-              strokeWidth={130}
-              lineCap="round"
-              hitStrokeWidth={240}
+            <Circle
+              x={0}
+              y={-(item.depthMm / 2 + 330)}
+              radius={110}
+              fill={pal.select}
+              shadowColor="#000000"
+              shadowBlur={10}
+              shadowOpacity={0.3}
+              shadowOffsetY={3}
+              hitStrokeWidth={80}
               draggable
+              onMouseEnter={() => setCursor("grab")}
+              onMouseLeave={() => setCursor("")}
               onClick={(e) => {
                 e.cancelBubble = true;
               }}
@@ -674,7 +671,7 @@ export function RoomCanvas({
               }}
               onDragStart={(e) => {
                 e.cancelBubble = true;
-                startFurnDrag(item, "rotate");
+                startFurnDrag(item, e.target);
               }}
               onDragMove={(e) => {
                 e.cancelBubble = true;
@@ -685,74 +682,46 @@ export function RoomCanvas({
                 onFurnDragEnd(e.target);
               }}
             />
-            {/* width handle on the right edge */}
-            <Line
-              points={[item.widthMm / 2, 0, item.widthMm / 2 + 220, 0]}
-              stroke={pal.select}
-              strokeWidth={20}
-              opacity={0.7}
+            <Text
+              x={-110}
+              y={-(item.depthMm / 2 + 440)}
+              width={220}
+              height={220}
+              text="↻"
+              fontSize={150}
+              fill="#ffffff"
+              align="center"
+              verticalAlign="middle"
               listening={false}
             />
-            <Line
-              points={[item.widthMm / 2 + 259, 0, item.widthMm / 2 + 261, 0]}
-              stroke={pal.select}
-              strokeWidth={130}
-              lineCap="round"
-              hitStrokeWidth={240}
-              draggable
-              onClick={(e) => {
-                e.cancelBubble = true;
-              }}
-              onTap={(e) => {
-                e.cancelBubble = true;
-              }}
-              onDragStart={(e) => {
-                e.cancelBubble = true;
-                startFurnDrag(item, "width");
-              }}
-              onDragMove={(e) => {
-                e.cancelBubble = true;
-                onFurnDragMove(e.target);
-              }}
-              onDragEnd={(e) => {
-                e.cancelBubble = true;
-                onFurnDragEnd(e.target);
-              }}
-            />
-            {/* depth handle on the front edge */}
-            <Line
-              points={[0, item.depthMm / 2, 0, item.depthMm / 2 + 220]}
-              stroke={pal.select}
-              strokeWidth={20}
-              opacity={0.7}
-              listening={false}
-            />
-            <Line
-              points={[0, item.depthMm / 2 + 259, 0, item.depthMm / 2 + 261]}
-              stroke={pal.select}
-              strokeWidth={130}
-              lineCap="round"
-              hitStrokeWidth={240}
-              draggable
-              onClick={(e) => {
-                e.cancelBubble = true;
-              }}
-              onTap={(e) => {
-                e.cancelBubble = true;
-              }}
-              onDragStart={(e) => {
-                e.cancelBubble = true;
-                startFurnDrag(item, "depth");
-              }}
-              onDragMove={(e) => {
-                e.cancelBubble = true;
-                onFurnDragMove(e.target);
-              }}
-              onDragEnd={(e) => {
-                e.cancelBubble = true;
-                onFurnDragEnd(e.target);
-              }}
-            />
+            {/* live angle readout while the badge is being dragged; counter-rotated
+                so the number stays upright as the item turns */}
+            {liveTransform && liveTransform.id === item.instanceId && (
+              <Group listening={false} x={250} y={-(item.depthMm / 2 + 330)} rotation={-item.rotationDeg}>
+                <Rect
+                  x={0}
+                  y={-45}
+                  width={180}
+                  height={90}
+                  cornerRadius={12}
+                  fill={pal.pill}
+                  stroke={pal.pillStroke}
+                  strokeWidth={3}
+                />
+                <Text
+                  x={0}
+                  y={-45}
+                  width={180}
+                  height={90}
+                  text={`${Math.round(item.rotationDeg)}°`}
+                  fontSize={52}
+                  fill={pal.ink}
+                  align="center"
+                  verticalAlign="middle"
+                  listening={false}
+                />
+              </Group>
+            )}
           </Group>
         )}
       </Group>
