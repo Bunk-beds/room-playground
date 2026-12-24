@@ -172,9 +172,7 @@ export async function handleAnalyze(req: {
             affectedItemIds: f.targetItemIds,
           })),
         ],
-        recommendations: [...(llm.recommendations ?? [])]
-          .sort((a, b) => a.priority - b.priority)
-          .map((r) => ({ priority: r.priority, action: r.action, targetItemIds: r.targetItemIds })),
+        recommendations: [...(llm.recommendations ?? [])].sort((a, b) => a.priority - b.priority),
       } satisfies FengShuiReport,
     };
   } catch {
