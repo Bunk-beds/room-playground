@@ -8,3 +8,4 @@ playwright-report/
 .pw-browsers/
 test-results/
 coverage/
+.shots/
