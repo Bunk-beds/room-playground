@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { FurnitureCategory, RoomPlan } from "@/types/room";
+import { DESIGN_DEFAULTS, type FurnitureCategory, type RoomPlan } from "@/types/room";
+import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { wallSpan } from "@/engine/geometry";
 import { formatDimension } from "@/engine/units";
 
@@ -35,6 +36,12 @@ const CAT_HEX: Record<FurnitureCategory, number> = {
 
 const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
+const GLASS_STYLE: Record<"clear" | "tinted" | "frosted", { color: number; opacity: number; roughness: number }> = {
+  clear: { color: 0xdfe9f0, opacity: 0.15, roughness: 0.05 },
+  tinted: { color: 0x7fb2d9, opacity: 0.4, roughness: 0.1 },
+  frosted: { color: 0xffffff, opacity: 0.65, roughness: 0.95 },
+};
+
 export interface Room3DViewProps {
   plan: RoomPlan;
   selectedId: string | null;
@@ -55,12 +62,35 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     cbRef.current = { onSelect, onMoveCommit, snapEnabled };
   }, [onSelect, onMoveCommit, snapEnabled]);
 
+  // Design textures: one CanvasTexture per (pattern+color), cached across scene
+  // rebuilds; disposed on unmount, and stale entries evicted when design changes.
+  const texCache = useRef(new Map<string, THREE.CanvasTexture>());
+  useEffect(() => {
+    const cache = texCache.current;
+    return () => {
+      for (const t of cache.values()) t.dispose();
+      cache.clear();
+    };
+  }, []);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(dark ? 0x1c1b18 : 0xf4f2ee);
+
+    const design = plan.design ?? DESIGN_DEFAULTS;
+    const usedTexKeys = new Set<string>();
+    const getDesignTex = (key: string, make: () => THREE.CanvasTexture) => {
+      usedTexKeys.add(key);
+      let t = texCache.current.get(key);
+      if (!t) {
+        t = make();
+        texCache.current.set(key, t);
+      }
+      return t;
+    };
 
     const w = host.clientWidth || 800;
     const h = host.clientHeight || 600;
@@ -114,8 +144,16 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       });
       shape.closePath();
       const floorGeo = new THREE.ShapeGeometry(shape);
+      const floorTex =
+        design.floorPattern === "plain"
+          ? null
+          : getDesignTex(`floor:${design.floorPattern}:${design.floorColor}`, () =>
+              floorTexture(design.floorPattern, design.floorColor),
+            );
       const floorMat = new THREE.MeshStandardMaterial({
-        color: dark ? 0x2a2823 : 0xffffff,
+        // pattern textures bake in floorColor; plain floor tints via material color
+        color: floorTex ? 0xffffff : design.floorColor,
+        map: floorTex,
         roughness: 0.9,
         side: THREE.DoubleSide,
       });
@@ -128,12 +166,18 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     // Walls (translucent so you can orbit around and still see inside)
     const wallH = ceilingMm / M;
     const wallThick = 0.09;
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: dark ? 0x3b3831 : 0xe9e4da,
-      roughness: 0.85,
-      transparent: true,
-      opacity: 0.55,
-    });
+    const wallTex =
+      design.wallPattern === "plain"
+        ? null
+        : getDesignTex(`wall:${design.wallPattern}:${design.wallColor}`, () =>
+            wallTexture(design.wallPattern, design.wallColor),
+          );
+    const accentTex =
+      design.accentWallId && wallTex
+        ? getDesignTex(`wall:${design.wallPattern}:${design.accentColor}`, () =>
+            wallTexture(design.wallPattern, design.accentColor),
+          )
+        : null;
     const wallEdgeMat = new THREE.LineBasicMaterial({ color: dark ? 0x8c867a : 0x6d675c });
 
     for (const wl of plan.walls) {
@@ -141,8 +185,27 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const dz = (wl.endMm.y - wl.startMm.y) / M;
       const len = Math.hypot(dx, dz);
       if (len < 0.05) continue;
+      const isAccent = design.accentWallId === wl.wallId;
+      const tex = isAccent && accentTex ? accentTex : wallTex;
       const geo = new THREE.BoxGeometry(len, wallH, wallThick);
-      const mesh = new THREE.Mesh(geo, wallMat);
+      if (tex) {
+        // scale UVs so the pattern tiles ~1m per repeat regardless of wall size
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        const ru = Math.max(1, Math.round(len));
+        const rv = Math.max(1, Math.round(wallH));
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);
+        uv.needsUpdate = true;
+      }
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({
+          color: tex ? 0xffffff : isAccent ? design.accentColor : design.wallColor,
+          map: tex,
+          roughness: 0.85,
+          transparent: true,
+          opacity: 0.55,
+        }),
+      );
       mesh.position.set((wl.startMm.x + wl.endMm.x) / (2 * M), wallH / 2, (wl.startMm.y + wl.endMm.y) / (2 * M));
       mesh.rotation.y = -Math.atan2(dz, dx);
       mesh.receiveShadow = true;
@@ -178,23 +241,69 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
             ? 0.72
             : Math.min(wallH - 0.1, 2.1);
       const hEl = Math.max(0.1, z1 - z0);
-      const color = el.type === "window" ? 0x7fb2d9 : el.type === "radiator" ? 0xc98a7d : 0x9c8b75;
+      const midX = (spanInfo.start.x + spanInfo.end.x) / (2 * M);
+      const midZ = (spanInfo.start.y + spanInfo.end.y) / (2 * M);
+
+      if (el.type === "window") {
+        // Frame (rails + stiles), glass pane, and mullion bars in a wall-local group
+        const frameMat = new THREE.MeshStandardMaterial({ color: design.windowFrame, roughness: 0.6 });
+        const glass = GLASS_STYLE[design.windowGlass];
+        const innerL = Math.max(0.02, len - 0.14);
+        const innerH = Math.max(0.02, hEl - 0.14);
+        const g = new THREE.Group();
+        g.position.set(midX, z0 + hEl / 2, midZ);
+        g.rotation.y = -Math.atan2(dz, dx);
+        const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(x, y, z);
+          g.add(m);
+        };
+        addBox(len, 0.07, 0.1, 0, hEl / 2 - 0.035, 0, frameMat);
+        addBox(len, 0.07, 0.1, 0, -(hEl / 2 - 0.035), 0, frameMat);
+        addBox(0.07, innerH, 0.1, -(len / 2 - 0.035), 0, 0, frameMat);
+        addBox(0.07, innerH, 0.1, len / 2 - 0.035, 0, 0, frameMat);
+        addBox(
+          innerL,
+          innerH,
+          0.02,
+          0,
+          0,
+          0,
+          new THREE.MeshStandardMaterial({
+            color: glass.color,
+            transparent: true,
+            opacity: glass.opacity,
+            roughness: glass.roughness,
+          }),
+        );
+        if (design.windowMullions >= 1) {
+          addBox(innerL, 0.03, 0.04, 0, 0, 0.01, frameMat);
+          addBox(0.03, innerH, 0.04, 0, 0, 0.01, frameMat);
+        }
+        if (design.windowMullions === 2) {
+          addBox(0.03, innerH, 0.04, -innerL / 4, 0, 0.01, frameMat);
+          addBox(0.03, innerH, 0.04, innerL / 4, 0, 0.01, frameMat);
+        }
+        scene.add(g);
+        continue;
+      }
+
+      const color = el.type === "radiator" ? 0xc98a7d : design.doorColor;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, hEl, el.type === "radiator" ? 0.14 : 0.12),
-        new THREE.MeshStandardMaterial({
-          color,
-          roughness: 0.5,
-          transparent: el.type === "window",
-          opacity: el.type === "window" ? 0.6 : 0.9,
-        }),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.5 }),
       );
-      mesh.position.set(
-        (spanInfo.start.x + spanInfo.end.x) / (2 * M),
-        z0 + hEl / 2,
-        (spanInfo.start.y + spanInfo.end.y) / (2 * M),
-      );
+      mesh.position.set(midX, z0 + hEl / 2, midZ);
       mesh.rotation.y = -Math.atan2(dz, dx);
       scene.add(mesh);
+    }
+
+    // Evict cached textures no longer used by the current design (design changed)
+    for (const [k, t] of texCache.current) {
+      if (!usedTexKeys.has(k)) {
+        t.dispose();
+        texCache.current.delete(k);
+      }
     }
 
     // Furniture meshes (interactive: click to select, drag to move on floor)

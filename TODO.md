@@ -4,7 +4,7 @@
 > New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
 > Design decisions below are locked unless the user changes them — don't re-litigate.
 
-**Last updated:** 2026-12-24 · **main:** `ae27d48` · **origin:** behind (push after task-8 merge)
+**Last updated:** 2026-12-24 · **main:** `04261ce` · **origin:** sync push in progress
 
 ---
 
@@ -17,17 +17,16 @@
 - **Elements UI**: ElementsPanel (add/edit/delete doors, windows, radiators, pillars; wall/offset/width/door-type/swing/hinge/primary), SelectionBar (inline W×D, rotate ±15/±90, duplicate, delete), 44px coarse-pointer touch targets.
 - **3D**: lazy-loaded Three.js view — OrbitControls camera, ceiling slider, reset camera, raycasted furniture drag-to-move committing to 2D plan, real heights.
 - **Design track (V1)**: `plan.design` schema (wall color/pattern/accent wall+color, floor color/pattern, window frame/glass/mullions, door color), backward-compatible (`.optional()` + per-field defaults), DesignPanel UI, 2D canvas colors, 3D procedural materials (stripe/dot/panel walls, wood/tile/concrete floors, glass styles), dark-mode theme-palette fallback for untouched plans.
-- **Tests**: 150 unit (13 files, ≥85% coverage gate on engine+api), 25 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets), lint 0 errors, tsc clean.
+- **Tests**: 159 unit (14 files, ≥85% coverage gate on engine+api), 25 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets), lint 0 errors, tsc clean.
 - **Repo hygiene**: vendor code-splitting (konva/react/zod chunks), ponytail audits run twice, deps trimmed (@flatten-js/core removed).
 
 ## In progress
 
 - **task-6 — Sims-style manipulation** (Qwen 4, `orchestrator/sims-manip`, branch `sims-manipulation`): drag doors/windows/radiators along walls + end-handle resize, free-drag pillars, click-to-select inspector, furniture rotate/edge-resize handles. **Not merged yet — review diff + visual check before merging.**
 
-## Approved, awaiting merge (in this order)
+## Approved, awaiting merge
 
-1. **task-8** `design-3d` @ `1392284` — 3D materials + window styles + `designTextures.ts`. Reviewed, approved. **Follow-ups filed** (see Backlog #1).
-2. Push `main` to origin after both merges (origin is behind).
+(none — task-10 and task-8 merged; origin sync push follows this commit)
 
 ## Backlog (priority order)
 
@@ -36,7 +35,7 @@
 3. **Game-style drag rotation (3D)**: horizontal drag on selected furniture = yaw rotate; commit to plan on release.
 4. **Placement constraints (the "Sims rules")**: furniture can't be dragged outside the room polygon (clamp inside, rotation-aware); against walls it stops at the **skirting face** instead of the wall line; **exemptions**: rugs (go anywhere, under furniture) and mirrors (wall-hung, may touch walls).
 5. **Skirting thickness setting**: new `design.skirtingMm` (default 15, range 0–50, slider/number in DesignPanel); placement stop-distance and 2D/3D skirting strip width both read it. Depends on #4's stop logic.
-6. **Floor tilt (3D diorama tilt)**: slider that tilts the whole room plane around its base edge so users can peer at furniture from below/edge-on — inspection/play feature. *(If the user meant drainage slope for wet rooms instead, that's a different feature — ask before building it.)*
+6. **Slanted house / floor slope** *(user-clarified: houses built at a slant)*: per-room (or per-wall) slope setting — the floor plane tilts, so tall furniture standing on it can't sit fully flush against a wall (wardrobes gap at top or bottom, cabinets sit further off the wall on one side than the other). Implementation shape: `design.floorSlopeDeg` + slope axis (which direction the floor falls); collision/placement rules compare furniture top edges against the sloped wall plane instead of assuming square; 3D renders furniture standing on the sloped plane. 2D stays top-down (slope invisible from above) but placement math accounts for it. Glimmer-friendly: mostly engine math + tests.
 7. **Draw-wall tool**: start a wall from any existing vertex and extend outward (bays, alcoves, L/irregular shapes) keeping the loop closed. Free-floating multi-room walls are a schema change — out of scope unless asked.
 8. **Feature-rich extras (pick up as time allows)**: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
 
