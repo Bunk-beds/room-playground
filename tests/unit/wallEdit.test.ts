@@ -148,6 +148,12 @@ describe("moveVertex", () => {
     ).toBe(false);
     expectClosedChain({ ...plan, walls });
   });
+
+  it("returns plan.walls unchanged when a move would shorten an adjacent wall below 300mm", () => {
+    const plan = rectangle();
+    const corner = plan.walls[0]!.endMm; // (4000, 0)
+    expect(moveVertex(plan, corner, { x: 100, y: 0 })).toBe(plan.walls);
+  });
 });
 
 describe("addVertexAt", () => {
@@ -212,6 +218,13 @@ describe("moveWall", () => {
     expect(walls[0]!.endMm).toEqual({ x: 4000, y: -500 });
     expect(wallLengthMm(walls[1]!)).toBe(3500);
     expectClosedChain({ ...plan, walls });
+  });
+
+  it("returns plan.walls unchanged when a translation would shorten an adjacent wall below 300mm", () => {
+    const plan = rectangle();
+    const topId = plan.walls[0]!.wallId;
+    // +2800 in y leaves adjacent walls only 200mm long.
+    expect(moveWall(plan, topId, 0, 2800)).toBe(plan.walls);
   });
 });
 

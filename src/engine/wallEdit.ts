@@ -84,14 +84,22 @@ export function snapVertexOrtho(plan: RoomPlan, from: Pt, rawTo: Pt, thresholdMm
   return { x: snap(rawTo.x, "x"), y: snap(rawTo.y, "y") };
 }
 
+function wallsWithinBounds(walls: RoomWall[]): boolean {
+  return walls.every((w) => {
+    const len = wallLengthMm(w);
+    return len >= MIN_WALL_MM && len <= MAX_WALL_MM;
+  });
+}
+
 /** Move a vertex to a new point; the neighbouring wall sharing that vertex
  *  moves with it so the polygon stays closed. */
 export function moveVertex(plan: RoomPlan, from: Pt, to: Pt): RoomWall[] {
-  return plan.walls.map((w) => ({
+  const next = plan.walls.map((w) => ({
     ...w,
     startMm: near(w.startMm, from) ? to : w.startMm,
     endMm: near(w.endMm, from) ? to : w.endMm,
   }));
+  return wallsWithinBounds(next) ? next : plan.walls;
 }
 
 /** Translate an entire wall by (dx, dy); both adjacent walls stretch/shrink
@@ -103,11 +111,12 @@ export function moveWall(plan: RoomPlan, wallId: string, dx: number, dy: number)
   const e = target.endMm;
   const shift = (p: Pt): Pt =>
     near(p, s) || near(p, e) ? { x: Math.round(p.x + dx), y: Math.round(p.y + dy) } : p;
-  return plan.walls.map((w) => ({
+  const next = plan.walls.map((w) => ({
     ...w,
     startMm: shift(w.startMm),
     endMm: shift(w.endMm),
   }));
+  return wallsWithinBounds(next) ? next : plan.walls;
 }
 
 /** Split a wall at the projected click point. Returns null when the point is
