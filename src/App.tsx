@@ -4,6 +4,7 @@ import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
 import { detectCollisions, roomCentroid } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
+import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
 import {
   deleteBoard,
   decodePlanFromHash,
@@ -71,6 +72,13 @@ export default function App() {
   }, [plan]);
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromStorage());
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
+  const pushToast = useCallback((msg: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { id, msg }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2400);
+  }, []);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const stageRef = useRef<Konva.Stage | null>(null);
@@ -93,6 +101,13 @@ export default function App() {
   const collisions = useMemo(() => detectCollisions(plan), [plan]);
   const collisionIds = useMemo(() => new Set(collisions.map((c) => c.itemId)), [collisions]);
   const deterministic = useMemo(() => evaluateRoomDeterministic(plan), [plan]);
+  const statsText = useMemo(() => {
+    const area = roomAreaMm2(plan);
+    const areaText =
+      plan.unitsDisplay === "ft_in" ? `${(area / 92903.04).toFixed(1)} ft²` : `${(area / 1e6).toFixed(1)} m²`;
+    const n = plan.furniture.length;
+    return `${areaText} · ${n} item${n === 1 ? "" : "s"} · ${Math.round(floorCoverage(plan) * 100)}% covered`;
+  }, [plan]);
 
   const addCatalogItem = useCallback(
     (item: CatalogItem) => {
@@ -112,8 +127,9 @@ export default function App() {
         frontClearanceMm: item.defaultFrontClearanceMm,
       });
       actions.select(instanceId);
+      pushToast(`Added ${item.name.split(",")[0]}`);
     },
-    [actions, plan],
+    [actions, plan, pushToast],
   );
 
   const addCustomItem = useCallback(
@@ -135,8 +151,9 @@ export default function App() {
       actions.addFurniture(item);
       actions.select(item.instanceId);
       setShowCustomModal(false);
+      pushToast(`Added ${draft.label}`);
     },
-    [actions, plan],
+    [actions, plan, pushToast],
   );
 
   const applyPreset = useCallback(
@@ -207,17 +224,36 @@ export default function App() {
         return;
       }
       if (!selectedId) return;
+      const sel = plan.furniture.find((f) => f.instanceId === selectedId);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        if (!sel) return;
+        const copy = { ...sel, instanceId: nextInstanceId(), xMm: sel.xMm + 150, yMm: sel.yMm + 150 };
+        actions.addFurniture(copy);
+        actions.select(copy.instanceId);
+        pushToast(`Duplicated ${sel.label}`);
+        return;
+      }
+      const step = snapEnabled ? 50 : 10;
+      const nudge: [number, number] | null =
+        e.key === "ArrowUp" ? [0, -step] : e.key === "ArrowDown" ? [0, step] : e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : null;
+      if (nudge && sel) {
+        e.preventDefault();
+        actions.updateFurniture(sel.instanceId, { xMm: sel.xMm + nudge[0], yMm: sel.yMm + nudge[1] }, true);
+        return;
+      }
       if (e.key.toLowerCase() === "r") {
         e.preventDefault();
         actions.rotateFurniture(selectedId);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
+        pushToast(`Removed ${sel?.label ?? "item"}`);
         actions.removeFurniture(selectedId);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actions, selectedId]);
+  }, [actions, selectedId, plan.furniture, snapEnabled, pushToast]);
 
   const selected = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
 
@@ -239,6 +275,7 @@ export default function App() {
           My Boards
         </button>
         <span className="spacer" />
+        <span className="nav-stats" aria-label="Room stats">{statsText}</span>
         {selected && <span className="small">Selected: {selected.label}</span>}
         <button onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))} aria-label="Toggle colour theme">
           {theme === "light" ? "Dark" : "Light"}
@@ -252,6 +289,9 @@ export default function App() {
           </button>
           <button aria-pressed={showClearances} onClick={actions.toggleClearances}>
             Clearances
+          </button>
+          <button aria-pressed={showGrid} onClick={() => setShowGrid((g) => !g)}>
+            Grid
           </button>
           <button onClick={() => setShowCustomModal(true)}>
             Custom item
@@ -283,6 +323,7 @@ export default function App() {
           collisionIds={collisionIds}
           showClearances={showClearances}
           snapEnabled={snapEnabled}
+          showGrid={showGrid}
           dark={theme === "dark"}
           onSelect={actions.select}
           onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
@@ -291,6 +332,11 @@ export default function App() {
             stageRef.current = stage;
           }}
         />
+        {plan.furniture.length === 0 && (
+          <div className="empty-hint">
+            Your room is empty — press <b>+ Add furniture</b> to place something.
+          </div>
+        )}
       </main>
 
       {catalogOpen && (
@@ -317,6 +363,13 @@ export default function App() {
       {showCustomModal && (
         <CustomFurnitureModal onConfirm={addCustomItem} onCancel={() => setShowCustomModal(false)} />
       )}
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast">
+            {t.msg}
+          </div>
+        ))}
+      </div>
       {boardsOpen && (
         <BoardsModal
           boards={boardList}

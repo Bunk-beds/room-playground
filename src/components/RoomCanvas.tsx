@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
-import type Konva from "konva";
+import Konva from "konva";
 import type { PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
+import { nearestObstacleGap, nearestWallGap } from "@/engine/measure";
 import {
   doorSwingPolygon,
   pillarPolygon,
+  pointInRoom,
   radiatorPolygon,
   roomCentroid,
   wallSpan,
@@ -27,6 +29,10 @@ const PALETTES = {
     collision: "#b3402e",
     ink: "#23211c",
     front: "#0f6b5c",
+    base: "#efe9dd",
+    grid: "rgba(35, 33, 28, 0.07)",
+    gapWall: "#0f6b5c",
+    gapItem: "#9a6b12",
     pill: "rgba(255, 255, 255, 0.85)",
     pillStroke: "rgba(35, 33, 28, 0.3)",
     cat: {
@@ -56,6 +62,10 @@ const PALETTES = {
     collision: "#e0705c",
     ink: "#ece9e1",
     front: "#3fa492",
+    base: "#35312a",
+    grid: "rgba(236, 233, 225, 0.08)",
+    gapWall: "#3fa492",
+    gapItem: "#d9a441",
     pill: "rgba(18, 17, 14, 0.88)",
     pillStroke: "rgba(236, 233, 225, 0.35)",
     cat: {
@@ -86,6 +96,7 @@ interface RoomCanvasProps {
   collisionIds: Set<string>;
   showClearances: boolean;
   snapEnabled: boolean;
+  showGrid: boolean;
   dark: boolean;
   onSelect: (id: string | null) => void;
   onMoveCommit: (id: string, x: number, y: number) => void;
@@ -101,6 +112,7 @@ export function RoomCanvas({
   collisionIds,
   showClearances,
   snapEnabled,
+  showGrid,
   dark,
   onSelect,
   onMoveCommit,
@@ -299,8 +311,18 @@ export function RoomCanvas({
     return out;
   }, [plan.furniture, selectedId]);
 
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const addedSeen = useRef<Set<string>>(new Set());
+  const selectedItem = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
+  const wallGap = useMemo(() => (selectedItem ? nearestWallGap(plan, selectedItem) : null), [plan, selectedItem]);
+  const obstacleGap = useMemo(
+    () => (selectedItem ? nearestObstacleGap(plan, selectedItem) : null),
+    [plan, selectedItem],
+  );
+
   const renderFurniture = (item: PlacedFurniture) => {
     const selected = item.instanceId === selectedId;
+    const hovered = item.instanceId === hoverId;
     const lab = labels.get(item.instanceId);
     const collided = collisionIds.has(item.instanceId);
     const isRug = item.category === "rug" || item.layer === "floor";
@@ -311,7 +333,18 @@ export function RoomCanvas({
         x={item.xMm}
         y={item.yMm}
         rotation={item.rotationDeg}
+        scaleX={hovered && !selected ? 1.03 : 1}
+        scaleY={hovered && !selected ? 1.03 : 1}
         draggable
+        ref={(node) => {
+          // scale-in once per placement; later renders must not restart it
+          if (node && !addedSeen.current.has(item.instanceId)) {
+            addedSeen.current.add(item.instanceId);
+            const tween = node as unknown as Konva.Node;
+            tween.setAttrs({ scaleX: 0.55, scaleY: 0.55, opacity: 0 });
+            tween.to({ scaleX: 1, scaleY: 1, opacity: 1, duration: 0.16, easing: Konva.Easings.EaseOut });
+          }
+        }}
         onClick={(e) => {
           e.cancelBubble = true;
           onSelect(item.instanceId);
@@ -320,9 +353,32 @@ export function RoomCanvas({
           e.cancelBubble = true;
           onSelect(item.instanceId);
         }}
+        onMouseEnter={() => {
+          setHoverId(item.instanceId);
+          const c = stageRef.current?.container();
+          if (c) c.style.cursor = "grab";
+        }}
+        onMouseLeave={() => {
+          setHoverId((h) => (h === item.instanceId ? null : h));
+          const c = stageRef.current?.container();
+          if (c) c.style.cursor = "";
+        }}
         onDragEnd={(e) => {
           const node = e.target;
-          onMoveCommit(item.instanceId, snap(node.x()), snap(node.y()));
+          const tx = snap(node.x());
+          const ty = snap(node.y());
+          if (Math.abs(tx - node.x()) < 1 && Math.abs(ty - node.y()) < 1) {
+            onMoveCommit(item.instanceId, tx, ty);
+            return;
+          }
+          // glide the last snap step instead of jumping
+          node.to({
+            x: tx,
+            y: ty,
+            duration: 0.14,
+            easing: Konva.Easings.EaseOut,
+            onFinish: () => onMoveCommit(item.instanceId, tx, ty),
+          });
         }}
       >
         {showClearances && item.frontClearanceMm > 0 && !isRug && (
@@ -346,6 +402,10 @@ export function RoomCanvas({
           height={item.depthMm}
           fill={fill}
           opacity={isRug ? 0.55 : 1}
+          shadowColor={hovered ? pal.ink : undefined}
+          shadowBlur={hovered ? 18 : 0}
+          shadowOpacity={hovered ? 0.3 : 0}
+          shadowOffsetY={hovered ? 8 : 0}
           stroke={collided ? pal.collision : selected ? pal.select : pal.wall}
           strokeWidth={collided || selected ? 45 : isRug ? 25 : 20}
           dash={isRug ? [80, 50] : undefined}
@@ -499,6 +559,45 @@ export function RoomCanvas({
         <Layer>
           <Group scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}>
             <Line points={roomPoints} closed fill={pal.roomFill} stroke="transparent" />
+            {showGrid && (
+              <Group listening={false}>
+                {Array.from({ length: Math.floor((bounds.maxX - bounds.minX) / 500) + 1 }, (_, i) => bounds.minX + i * 500).map(
+                  (x) => (
+                    <Line key={`gv${x}`} points={[x, bounds.minY, x, bounds.maxY]} stroke={pal.grid} strokeWidth={10} />
+                  ),
+                )}
+                {Array.from({ length: Math.floor((bounds.maxY - bounds.minY) / 500) + 1 }, (_, i) => bounds.minY + i * 500).map(
+                  (y) => (
+                    <Line key={`gh${y}`} points={[bounds.minX, y, bounds.maxX, y]} stroke={pal.grid} strokeWidth={10} />
+                  ),
+                )}
+              </Group>
+            )}
+            {/* skirting board: thin strip inside each wall */}
+            <Group listening={false}>
+              {plan.walls.map((w) => {
+                const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
+                if (len < 1) return null;
+                const u = { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
+                let n = { x: -u.y, y: u.x };
+                const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
+                if (!pointInRoom(plan, { x: mid.x + n.x * 100, y: mid.y + n.y * 100 })) n = { x: -n.x, y: -n.y };
+                const d = 80;
+                return (
+                  <Line
+                    key={`skirting-${w.wallId}`}
+                    points={flat([
+                      w.startMm,
+                      w.endMm,
+                      { x: w.endMm.x + n.x * d, y: w.endMm.y + n.y * d },
+                      { x: w.startMm.x + n.x * d, y: w.startMm.y + n.y * d },
+                    ])}
+                    closed
+                    fill={pal.base}
+                  />
+                );
+              })}
+            </Group>
             {plan.walls.map((w) => (
               <Line
                 key={w.wallId}
@@ -575,13 +674,54 @@ export function RoomCanvas({
             {plan.architecturalElements.map(renderElement)}
             {floorItems.map(renderFurniture)}
             {obstacleItems.map(renderFurniture)}
+            {/* gap measures for the selected item: dashed line + little box */}
+            {[
+              wallGap && { g: wallGap, color: pal.gapWall, key: "gap-wall" },
+              obstacleGap && { g: obstacleGap, color: pal.gapItem, key: "gap-item" },
+            ].map(
+              (entry) =>
+                entry &&
+                (() => {
+                  const { g, color, key } = entry;
+                  const text = formatDimension(Math.round(g.distanceMm), plan.unitsDisplay);
+                  const fs = 110;
+                  const pw = text.length * fs * 0.62 + 70;
+                  const mx = (g.from.x + g.to.x) / 2;
+                  const my = (g.from.y + g.to.y) / 2;
+                  return (
+                    <Group key={key} listening={false}>
+                      <Line
+                        points={[g.from.x, g.from.y, g.to.x, g.to.y]}
+                        stroke={color}
+                        strokeWidth={16}
+                        dash={[45, 30]}
+                        opacity={0.9}
+                      />
+                      <Group x={mx} y={my}>
+                        <Rect
+                          x={-pw / 2}
+                          y={-fs * 0.95}
+                          width={pw}
+                          height={fs * 1.9}
+                          cornerRadius={fs * 0.55}
+                          fill={pal.pill}
+                          stroke={color}
+                          strokeWidth={8}
+                        />
+                        <Text text={text} x={-pw / 2 + 35} y={0} verticalAlign="middle" fontSize={fs} fill={pal.ink} />
+                      </Group>
+                    </Group>
+                  );
+                })(),
+            )}
           </Group>
         </Layer>
       </Stage>
       <div className="canvas-hint">
-        Drag items to move, R to rotate, Delete to remove, scroll to zoom, drag empty space to pan. Click a wall
-        label to edit its length, double-click a wall to add a vertex, drag a vertex handle to reshape, click a
-        vertex then “Remove vertex” to merge walls.
+        Drag items to move, arrows to nudge, R to rotate, ⌘/Ctrl+D to duplicate, Delete to remove, scroll to zoom,
+        drag empty space to pan. Click a wall label to edit its length, double-click a wall to add a vertex, drag a
+        vertex handle to reshape, click a vertex then “Remove vertex” to merge walls. Select an item to see its
+        gaps to walls and neighbours.
       </div>
       {editingWall && editLabelPos && (
         <input
