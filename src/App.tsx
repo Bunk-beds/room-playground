@@ -11,7 +11,6 @@ import {
   getActiveBoardId,
   getBoard,
   listBoards,
-  loadDraftFromLocalStorage,
   newBoardId,
   setActiveBoardId,
   upsertBoard,
@@ -41,12 +40,12 @@ function initialBoard(): StoredBoard {
   }
   const active = getBoard(getActiveBoardId());
   if (active) return active;
-  // first run: adopt the legacy draft (if any) as the first board
+  // first run: start a fresh rectangle room as the first board
   const board: StoredBoard = {
     id: newBoardId(),
     name: "Untitled board",
     updatedAt: Date.now(),
-    plan: loadDraftFromLocalStorage() ?? createRectangleRoom(),
+    plan: createRectangleRoom(),
   };
   upsertBoard(board);
   setActiveBoardId(board.id);

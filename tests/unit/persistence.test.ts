@@ -7,9 +7,7 @@ import {
   getActiveBoardId,
   getBoard,
   listBoards,
-  loadDraftFromLocalStorage,
   parsePlanJson,
-  saveDraftToLocalStorage,
   setActiveBoardId,
   upsertBoard,
 } from "@/state/persistence";
@@ -77,24 +75,6 @@ describe("JSON import", () => {
   });
 });
 
-describe("localStorage draft", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("saves and restores a draft", () => {
-    const plan = samplePlan();
-    saveDraftToLocalStorage(plan);
-    expect(loadDraftFromLocalStorage()).toEqual(plan);
-  });
-
-  it("returns null for a corrupt draft", () => {
-    localStorage.setItem("room-playground:draft", "{{{");
-    expect(loadDraftFromLocalStorage()).toBeNull();
-  });
-
-  it("returns null for an empty store", () => {
-    expect(loadDraftFromLocalStorage()).toBeNull();
-  });
-});
 describe("board storage", () => {
   beforeEach(() => localStorage.clear());
 
