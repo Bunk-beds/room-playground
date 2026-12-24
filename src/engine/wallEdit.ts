@@ -21,22 +21,67 @@ export function roomVertices(plan: RoomPlan): Pt[] {
   return out;
 }
 
-/** Move the wall's end point along its own direction to an exact length (start stays put). */
+/** Move the wall's end point along its own direction to an exact length (start stays put).
+ *  When the next wall is perpendicular, shift it (and the wall meeting its far end)
+ *  by the same delta so a rectangle stays a rectangle; the chain always stays closed. */
 export function setWallLength(plan: RoomPlan, wallId: string, lengthMm: number): RoomWall[] {
   const len = Math.round(Math.min(MAX_WALL_MM, Math.max(MIN_WALL_MM, lengthMm)));
+  const target = plan.walls.find((w) => w.wallId === wallId);
+  if (!target) return plan.walls;
+  const cur = wallLengthMm(target);
+  if (cur === 0 || cur === len) return plan.walls;
+  const t = len / cur;
+  const newEnd: Pt = {
+    x: Math.round(target.startMm.x + (target.endMm.x - target.startMm.x) * t),
+    y: Math.round(target.startMm.y + (target.endMm.y - target.startMm.y) * t),
+  };
+  const dx = newEnd.x - target.endMm.x;
+  const dy = newEnd.y - target.endMm.y;
+  const oldEnd = target.endMm;
+  const nextWall = plan.walls.find((w) => w.wallId !== wallId && near(w.startMm, oldEnd));
+  const nextLen = nextWall ? Math.hypot(nextWall.endMm.x - nextWall.startMm.x, nextWall.endMm.y - nextWall.startMm.y) : 0;
+  const perpendicular =
+    !!nextWall && nextLen > 0 &&
+    Math.abs(((target.endMm.x - target.startMm.x) / cur) * ((nextWall.endMm.x - nextWall.startMm.x) / nextLen) +
+      ((target.endMm.y - target.startMm.y) / cur) * ((nextWall.endMm.y - nextWall.startMm.y) / nextLen)) < 0.05;
+  const shift = (p: Pt): Pt => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) });
   return plan.walls.map((w) => {
-    if (w.wallId !== wallId) return w;
-    const cur = wallLengthMm(w);
-    if (cur === 0 || cur === len) return w;
-    const t = len / cur;
-    return {
-      ...w,
-      endMm: {
-        x: Math.round(w.startMm.x + (w.endMm.x - w.startMm.x) * t),
-        y: Math.round(w.startMm.y + (w.endMm.y - w.startMm.y) * t),
-      },
-    };
+    if (w.wallId === wallId) return { ...w, endMm: newEnd };
+    if (perpendicular && nextWall && w.wallId === nextWall.wallId) {
+      return { ...w, startMm: newEnd, endMm: shift(w.endMm) };
+    }
+    let { startMm, endMm } = w;
+    if (perpendicular && nextWall) {
+      if (near(startMm, nextWall.endMm)) startMm = shift(startMm);
+      if (near(endMm, nextWall.endMm)) endMm = shift(endMm);
+    }
+    if (near(startMm, oldEnd)) startMm = newEnd;
+    return startMm === w.startMm && endMm === w.endMm ? w : { ...w, startMm, endMm };
   });
+}
+
+/** Snap a dragged vertex to 90° alignment with its two neighbours: the
+ *  start of the wall ending at `from` and the end of the wall starting at `from`.
+ *  Each axis snaps independently to the closest neighbour coordinate within threshold. */
+export function snapVertexOrtho(plan: RoomPlan, from: Pt, rawTo: Pt, thresholdMm = 80): Pt {
+  const prev = plan.walls.find((w) => near(w.endMm, from));
+  const next = plan.walls.find((w) => near(w.startMm, from));
+  const neighbours: Pt[] = [];
+  if (prev) neighbours.push(prev.startMm);
+  if (next) neighbours.push(next.endMm);
+  const snap = (value: number, key: "x" | "y"): number => {
+    let best: number | undefined;
+    let bestDist = thresholdMm;
+    for (const n of neighbours) {
+      const d = Math.abs(value - n[key]);
+      if (d <= bestDist) {
+        best = n[key];
+        bestDist = d;
+      }
+    }
+    return best ?? value;
+  };
+  return { x: snap(rawTo.x, "x"), y: snap(rawTo.y, "y") };
 }
 
 /** Move a vertex to a new point; the neighbouring wall sharing that vertex
