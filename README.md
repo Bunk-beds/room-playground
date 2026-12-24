@@ -1,52 +1,111 @@
 # Room Playground
 
-Top-down 2D to-scale room layout planner with curated furniture dimensions and AI-assisted Feng Shui & ergonomics scoring.
+Top-down 2D, to-scale room planner. Place furniture from a catalog, edit walls
+to exact dimensions, and score a layout for Feng Shui and ergonomics.
 
-- **Frontend:** Vite + React + Konva (react-konva) SPA. No backend required for planning.
-- **Backend:** single stateless `POST /api/analyze` (Node/Express) that merges deterministic rule scores with an optional LLM review. Without an LLM key it degrades gracefully to deterministic-only scoring.
+- **Frontend:** Vite + React + Konva (react-konva) SPA. Planning works without
+  a backend.
+- **Backend:** one stateless endpoint, `POST /api/analyze` (plain `node:http`
+  via `api/server.ts`), which merges deterministic rule scores with an
+  optional LLM review. Without LLM configuration it returns deterministic-only
+  scores (`degraded: true`).
 
 ## Quick start
 
 ```sh
 npm install
-npm run api:dev      # backend on :3001 (optional; frontend works without it)
-npm run dev          # frontend on :5173
+npm run api:dev   # optional backend on :3001
+npm run dev       # frontend on :5173; Vite proxies /api/* to :3001
 ```
 
-The frontend calls `/api/analyze` same-origin. For local dev, either run both servers and proxy, or set `VITE_API_BASE` — see `vite.config.ts`.
-
-## Scripts
-
-| Script | What it does |
-|---|---|
-| `npm run dev` | Vite dev server |
-| `npm run build` | Production build to `dist/` |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Unit tests (vitest, jsdom) |
-| `npm run test:e2e` | Playwright e2e (builds first) |
-| `npm run catalog:validate` | Validates `public/catalog.uk-eu.json` against the schema |
-| `npm run api:dev` | Runs the analyze API locally |
+Copy `.env.example` to `.env` and set values as needed (see below).
 
 ## Layout
 
-```
-src/engine/        geometry, Feng Shui rules, room presets, units (pure, tested)
-src/state/         store, URL-hash + localStorage persistence
-src/components/    canvas, catalog sidebar, panels, modals
-api/               analyze endpoint, prompt builder, dev server
-scripts/           catalog seed generator + validator
-docs/contracts/    the shared API contract both sides build against
-tests/             unit + e2e
-```
+- **Top nav:** editable board title, **My Boards** (named boards stored in
+  `localStorage`), and a light/dark theme toggle.
+- **Floating left rail** (`Placement tools`): snap toggle, clearances toggle,
+  custom item.
+- **Floating right rail** (`Board tools`): undo, redo, rotate, delete, and
+  **Share / Export**.
+- **Bottom-centre "+ Add furniture"** button opens the catalog as a sheet
+  dialog (search, category/retailer/max-width filters, custom furniture).
+- **Zoom-aware scale bar** on the canvas, sized from the current view scale.
+
+## Wall editing
+
+On the canvas:
+
+- Click a wall's length label to type an exact length for that wall.
+- Drag a vertex circle to move a corner.
+- Double-click a wall to split it at that point, inserting a vertex.
+- Select a vertex and choose **Remove vertex** to merge the two adjacent
+  walls.
+
+## Sharing and persistence
+
+- **URL hash:** share a plan as `#plan=<lz-string-compressed plan>`; opening
+  the link starts a new board from it. Links over ~4000 characters show a
+  truncation warning, with JSON export as the fallback.
+- **Boards:** the active board is auto-saved to `localStorage`; **My Boards**
+  lists, creates, switches, and deletes named boards.
+- **JSON export/import:** save and reload a plan as a `.json` file.
+- **PNG export:** download a rendered image of the plan.
+
+## Scoring: `POST /api/analyze`
+
+Stateless: no cookies, no storage, no images. Request body (max 100 KB) is
+`{ plan, deterministic }`, where `deterministic` carries the client-computed
+ergonomics and Form School scores (0–70 total) plus findings. The server adds
+an optional LLM review (visual balance, zoning, style alignment; 0–30) and
+returns a `FengShuiReport`. Always HTTP 200 on valid input, 400 on bad
+body/schema. See `docs/contracts/api.md` for the full contract.
+
+Configuration (`.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `LLM_API_URL` | OpenAI-compatible chat completions endpoint. Unset = degraded mode. |
+| `LLM_API_KEY` | API key for `LLM_API_URL`. |
+| `LLM_MODEL` | Model name for `LLM_API_URL`. |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret. Unset = verification skipped (local dev). |
+| `DAILY_ANALYZE_BUDGET_CAP` | Max analyze requests per day (default `200`); exhaustion returns degraded. |
+| `IP_RATE_LIMIT_PER_HOUR` | Max analyze requests per IP per hour (default `10`). |
+| `PORT` | Backend dev-server port (default `3001`). |
 
 ## Furniture catalog
 
-`public/catalog.uk-eu.json` (205 entries, ~10 KB gzipped) holds curated dimensions for common IKEA/JYSK/Argos/Wayfair items. It is seed data for planning only — verify exact retailer dimensions before purchasing. Regenerate with `node scripts/gen-catalog-seed.mjs`, validate with `npm run catalog:validate`.
+`public/catalog.uk-eu.json` holds curated item dimensions. Validate it
+against the schema before committing changes:
 
-## Sharing
+```sh
+npm run catalog:validate   # runs scripts/validate-catalog.ts
+```
 
-Plans are shareable via URL hash (`#plan=...`, lz-string compressed) and JSON/PNG export. Links above ~4000 characters show a truncation warning.
+## Scripts
 
-## Scoring
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Start the Vite dev server. |
+| `npm run build` | Production build to `dist/`. |
+| `npm run preview` | Serve the production build locally. |
+| `npm run typecheck` | Type-check with `tsc --noEmit`. |
+| `npm run lint` | Lint with ESLint. |
+| `npm test` | Run unit tests with Vitest. |
+| `npm run test:coverage` | Run unit tests with coverage. |
+| `npm run test:e2e` | Run Playwright end-to-end tests. |
+| `npm run catalog:validate` | Validate the furniture catalog against its schema. |
+| `npm run api:dev` | Start the analyze API dev server on `:3001`. |
 
-Deterministic findings (ergonomics & circulation, Form School) score 0–70 and work offline. The optional AI review adds visual balance, functional zoning, and style alignment (0–30) via any OpenAI-compatible endpoint (`LLM_API_URL`, `LLM_API_KEY`, `LLM_MODEL` in `.env`). Scores are guidance, not professional advice.
+## Project layout
+
+```
+src/engine/        geometry, wall editing, Feng Shui rules, presets, units
+src/state/         store, board/hash/localStorage persistence
+src/components/    canvas, catalog sheet, panels, modals
+src/types/room.ts  shared plan, catalog, and analyze request/report schemas
+api/               analyze endpoint, prompt builder, dev server
+scripts/           catalog validation
+docs/contracts/    API contract
+tests/             unit + e2e tests
+```
