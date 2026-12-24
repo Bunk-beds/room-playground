@@ -40,19 +40,20 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
   let formSchool = 35;
 
   // --- Ergonomics & circulation (0-35) -------------------------------------
+  const labelFor = (id: string) => plan.furniture.find((f) => f.instanceId === id)?.label ?? "Item";
   for (const c of detectCollisions(plan)) {
     if (c.kind === "outside-room") {
       ergonomics -= 5;
-      findings.push(finding("erg.outside-room", "critical", `${c.itemId} extends outside the room`, "Part of this item falls outside the room polygon. Move it fully inside the walls.", [c.itemId]));
+      findings.push(finding("erg.outside-room", "critical", `${labelFor(c.itemId)} extends outside the room`, "Part of this item falls outside the room polygon. Move it fully inside the walls.", [c.itemId]));
     } else if (c.kind === "overlap") {
       ergonomics -= 4;
-      findings.push(finding("erg.overlap", "critical", `${c.itemId} overlaps ${c.withId}`, "Two obstacle items share floor space. Separate them.", [c.itemId, c.withId!]));
+      findings.push(finding("erg.overlap", "critical", `${labelFor(c.itemId)} overlaps ${labelFor(c.withId!)}`, "Two obstacle items share floor space. Separate them.", [c.itemId, c.withId!]));
     } else if (c.kind === "door-swing") {
       ergonomics -= 5;
-      findings.push(finding("erg.door-swing-blocked", "critical", `${c.itemId} blocks a door swing`, "Furniture sits inside the swing arc of an inward hinged door.", [c.itemId, c.withId!]));
+      findings.push(finding("erg.door-swing-blocked", "critical", `${labelFor(c.itemId)} blocks a door swing`, "Furniture sits inside the swing arc of an inward hinged door.", [c.itemId, c.withId!]));
     } else {
       ergonomics -= 2;
-      findings.push(finding(`erg.${c.kind}-blocked`, "warning", `${c.itemId} sits against a ${c.kind}`, "Check protruding radiators, pillars, or swings for usable clearance.", [c.itemId, c.withId!]));
+      findings.push(finding(`erg.${c.kind}-blocked`, "warning", `${labelFor(c.itemId)} sits against a ${c.kind}`, "Check protruding radiators, pillars, or swings for usable clearance.", [c.itemId, c.withId!]));
     }
   }
 

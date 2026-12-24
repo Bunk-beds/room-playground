@@ -43,6 +43,16 @@ describe("evaluateRoomDeterministic", () => {
     expect(result.ergonomics).toBe(30);
   });
 
+  it("uses the item label, not its instanceId, in collision finding titles", () => {
+    const result = evaluateRoomDeterministic(
+      planWith([{ label: "Freestanding Wardrobe", category: "wardrobe", xMm: 5000, yMm: 1500, widthMm: 1500, depthMm: 2000 }]),
+    );
+    const f = result.findings.find((x) => x.ruleId === "erg.outside-room")!;
+    expect(f.title).toContain("Freestanding Wardrobe");
+    expect(f.title).not.toMatch(/^[a-z0-9-]{6,}($|\s)/);
+    expect(f.affectedItemIds).toEqual(["f1"]);
+  });
+
   it("flags overlapping obstacles", () => {
     const result = evaluateRoomDeterministic(
       planWith([
