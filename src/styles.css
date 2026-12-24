@@ -77,6 +77,15 @@ button:hover {
   background: var(--surface-2);
 }
 
+@media (pointer: coarse) {
+  button, input, select, textarea { min-height: 44px; }
+  button { min-width: 44px; }
+}
+
+.selection-bar button {
+  min-height: 44px;
+}
+
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -684,14 +693,16 @@ button:active {
 .selection-bar {
   position: absolute;
   top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
   z-index: 25;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 140px);
+  max-width: calc(100% - 260px);
   padding: 6px 10px;
   background: var(--surface);
   border: 1px solid var(--border);

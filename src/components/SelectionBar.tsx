@@ -38,7 +38,6 @@ export function SelectionBar({ item, units, onRotate, onResize, onDuplicate, onD
     if (w * 10 !== item.widthMm || d * 10 !== item.depthMm) onResize(w * 10, d * 10);
   };
 
-  const btnStyle = { minHeight: 44, minWidth: 44 } as const;
   const dimTitle = `${formatDimension(item.widthMm, units)} × ${formatDimension(item.depthMm, units)}`;
 
   return (
@@ -94,13 +93,13 @@ export function SelectionBar({ item, units, onRotate, onResize, onDuplicate, onD
           style={{ width: 56 }}
         />
       </label>
-      <button style={btnStyle} onClick={() => onRotate(-15)} aria-label="Rotate 15 degrees counter-clockwise">
+      <button onClick={() => onRotate(-15)} aria-label="Rotate 15 degrees counter-clockwise">
         ↺ 15°
       </button>
-      <button style={btnStyle} onClick={() => onRotate(15)} aria-label="Rotate 15 degrees clockwise">
+      <button onClick={() => onRotate(15)} aria-label="Rotate 15 degrees clockwise">
         ↻ 15°
       </button>
-      <button style={btnStyle} onClick={() => onRotate(90)} aria-label="Rotate 90 degrees clockwise">
+      <button onClick={() => onRotate(90)} aria-label="Rotate 90 degrees clockwise">
         ↻ 90°
       </button>
       <button onClick={onDuplicate}>Duplicate</button>
