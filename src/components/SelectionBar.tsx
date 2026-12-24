@@ -1,16 +1,37 @@
+import { useState } from "react";
 import type { DisplayUnits, PlacedFurniture } from "@/types/room";
 import { formatDimension } from "@/engine/units";
+import { normalizeDeg } from "@/engine/elementEdit";
 
 export interface SelectionBarProps {
   item: PlacedFurniture;
   units: DisplayUnits;
   onRotate: (deltaDeg: number) => void;
+  onSetRotation: (deg: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }
 
-export function SelectionBar({ item, units, onRotate, onDuplicate, onDelete }: SelectionBarProps) {
+export function SelectionBar({ item, units, onRotate, onSetRotation, onDuplicate, onDelete }: SelectionBarProps) {
   const dims = `${formatDimension(item.widthMm, units)} × ${formatDimension(item.depthMm, units)}`;
+
+  // Draft angle, re-synced during render (React's derived-state pattern)
+  // whenever the stored rotation changes (drag, rotate buttons).
+  const [angleDraft, setAngleDraft] = useState(String(normalizeDeg(item.rotationDeg)));
+  const [syncedDeg, setSyncedDeg] = useState(item.rotationDeg);
+  if (syncedDeg !== item.rotationDeg) {
+    setSyncedDeg(item.rotationDeg);
+    setAngleDraft(String(normalizeDeg(item.rotationDeg)));
+  }
+
+  const commit = (raw: string) => {
+    const v = Number(raw);
+    if (!Number.isFinite(v)) {
+      setAngleDraft(String(normalizeDeg(item.rotationDeg)));
+      return;
+    }
+    onSetRotation(normalizeDeg(Math.round(v)));
+  };
 
   return (
     <div
@@ -32,6 +53,32 @@ export function SelectionBar({ item, units, onRotate, onDuplicate, onDelete }: S
       </span>
       <span className="small" title="Width × depth" style={{ whiteSpace: "nowrap" }}>
         {dims}
+      </span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }} title="Rotation angle">
+        <input
+          type="number"
+          aria-label="Rotation angle in degrees"
+          min={0}
+          max={359}
+          step={1}
+          value={angleDraft}
+          onChange={(e) => setAngleDraft(e.target.value)}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 15 : 1;
+            if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+              e.preventDefault();
+              setAngleDraft((d) => String(normalizeDeg((Number(d) || 0) + step)));
+            } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              setAngleDraft((d) => String(normalizeDeg((Number(d) || 0) - step)));
+            } else if (e.key === "Enter") {
+              commit(e.currentTarget.value);
+            }
+          }}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          style={{ width: "4.5ch", textAlign: "right", paddingInline: 4 }}
+        />
+        <span aria-hidden="true">°</span>
       </span>
       <button onClick={() => onRotate(-15)} aria-label="Rotate 15 degrees counter-clockwise">
         ↺ 15°

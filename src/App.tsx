@@ -358,6 +358,7 @@ export default function App() {
             item={selected}
             units={plan.unitsDisplay}
             onRotate={(delta) => actions.rotateFurniture(selected.instanceId, delta)}
+            onSetRotation={(deg) => actions.updateFurniture(selected.instanceId, { rotationDeg: deg }, true)}
             onDuplicate={() => {
               const copy: PlacedFurniture = {
                 ...selected,
