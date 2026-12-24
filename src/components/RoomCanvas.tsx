@@ -30,7 +30,7 @@ const PALETTES = {
     ink: "#23211c",
     front: "#0f6b5c",
     base: "#efe9dd",
-    grid: "rgba(35, 33, 28, 0.07)",
+    grid: "rgba(35, 33, 28, 0.14)",
     gapWall: "#0f6b5c",
     gapItem: "#9a6b12",
     pill: "rgba(255, 255, 255, 0.85)",
@@ -63,7 +63,7 @@ const PALETTES = {
     ink: "#ece9e1",
     front: "#3fa492",
     base: "#35312a",
-    grid: "rgba(236, 233, 225, 0.08)",
+    grid: "rgba(236, 233, 225, 0.14)",
     gapWall: "#3fa492",
     gapItem: "#d9a441",
     pill: "rgba(18, 17, 14, 0.88)",
@@ -273,7 +273,7 @@ export function RoomCanvas({
     const mid = { x: (editingWall.startMm.x + editingWall.endMm.x) / 2, y: (editingWall.startMm.y + editingWall.endMm.y) / 2 };
     const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
     const dl = Math.hypot(dir.x, dir.y) || 1;
-    const mm = { x: mid.x + (dir.x / dl) * 220, y: mid.y + (dir.y / dl) * 220 };
+    const mm = { x: mid.x + (dir.x / dl) * 320, y: mid.y + (dir.y / dl) * 320 };
     return { x: mm.x * view.scale + view.x, y: mm.y * view.scale + view.y };
   }, [editingWall, centroid.x, centroid.y, view.scale, view.x, view.y]);
 
@@ -288,12 +288,18 @@ export function RoomCanvas({
   // arbitrary angles; 0/90 deg (the common case) is unaffected.
   const labels = useMemo(() => {
     type Box = { x: number; y: number; hw: number; hh: number };
-    const candidates = plan.furniture.map((item) => {
-      const fs = Math.min(120, Math.min(item.widthMm, item.depthMm) / 3.2);
-      const text = item.label.length > 26 ? `${item.label.slice(0, 24).trimEnd()}…` : item.label;
-      const pw = text.length * fs * 0.52 + 36;
+    // The pill must never overflow the item outline: on narrow items the font
+    // shrinks and the text truncates further so the pill always fits inside.
+    const candidates = plan.furniture.flatMap((item) => {
+      const fitW = Math.min(item.widthMm, item.depthMm);
+      const fs = Math.min(120, fitW / 3.2);
+      const maxChars = Math.floor((fitW - 44) / (fs * 0.6));
+      if (maxChars < 4) return [];
+      let text = item.label.length > 26 ? `${item.label.slice(0, 24).trimEnd()}…` : item.label;
+      if (text.length > maxChars) text = `${text.slice(0, maxChars - 1).trimEnd()}…`;
+      const pw = text.length * fs * 0.6 + 44;
       const fh = fs * 1.5;
-      return { item, text, fs, pw, fh, selected: item.instanceId === selectedId };
+      return [{ item, text, fs, pw, fh, selected: item.instanceId === selectedId }];
     });
     // selected first, then plan order
     const ordered = candidates
@@ -622,8 +628,8 @@ export function RoomCanvas({
               return (
                 <Group
                   key={`${w.wallId}-label`}
-                  x={mid.x + (dir.x / dl) * 220}
-                  y={mid.y + (dir.y / dl) * 220}
+                  x={mid.x + (dir.x / dl) * 320}
+                  y={mid.y + (dir.y / dl) * 320}
                   onClick={(e) => {
                     e.cancelBubble = true;
                     startLengthEdit(w.wallId);

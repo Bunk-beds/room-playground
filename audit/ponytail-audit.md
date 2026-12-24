@@ -1,0 +1,16 @@
+# Ponytail audit — room-playground (2026-12-24)
+
+delete: scripts/gen-catalog-seed.mjs — one-off catalog generator, output already committed to public/catalog.uk-eu.json, no npm script, doc, or code references it anywhere. Replacement: nothing (regenerate by hand if ever needed). [scripts/gen-catalog-seed.mjs]
+delete: @flatten-js/core — used only for Polygon.contains point-in-polygon at 3 call sites (geometry.ts:62-72, :192-198); the repo already ships a hand-rolled ray-cast point-in-polygon (fengShuiRules.ts:363-371) and full SAT/segment code. Replace with the existing ray-cast (8 lines) and drop the dep. [package.json, src/engine/geometry.ts:1]
+delete: api/node-shims.d.ts — hand-rolled Node type declarations whose own comment ("@types/node is not in package.json") is stale: @types/node@26 IS in devDependencies and installed. Add "node" to tsconfig types and delete the 45-line shim. [api/node-shims.d.ts]
+delete: fengShuiRules duplicate geometry — overlapsSimple (:173-187) is a byte-copy of geometry.polygonsOverlap (its "circular import" comment is false: geometry.ts imports nothing from fengShuiRules); segmentBlocks (:302-304) is a one-line delegate; segmentHitsPolygon (:306-328) re-implements segmentIntersectsPolygon + point-in-polygon; pointInPolygonLocal (:363-371) is a 4th point-in-polygon copy. Import from geometry once flatten-js is gone. ~-40 lines. [src/engine/fengShuiRules.ts]
+delete: lz-string — encodePlanToHash/decodePlanFromHash (persistence.ts:11-31) can use native CompressionStream('deflate-raw') + base64url; costs making the two functions async (ShareExportModal useMemo → effect). Dep -1. [package.json, src/state/persistence.ts:1]
+shrink: CATEGORIES duplicated 3× — CatalogSidebar.tsx:6-18 and CustomFurnitureModal.tsx:12-25 hardcode the same 11 categories already defined by FurnitureCategorySchema (room.ts:12-24). Use FurnitureCategorySchema.options in both. ~-24 lines. [src/components/CatalogSidebar.tsx, src/components/CustomFurnitureModal.tsx]
+delete: clearDraft — exported, never imported by src, tests, or scripts. [src/state/persistence.ts:69-75]
+delete: mmToDisplay — production never calls it; only its own test does (units.test.ts). displayToMm and formatDimension carry the real weight. [src/engine/units.ts:3-7]
+delete: frontDirection — exported, zero callers (one comment mention). [src/engine/geometry.ts:26-28]
+delete: GapMeasure.targetId — set in both nearest-gap functions, never read in production code (RoomCanvas uses only distanceMm/from/to); sole reader is a test assertion. [src/engine/measure.ts:61,72,89]
+shrink: ShareExportModal hardcodes {4000} in the long-link notice while importing nothing for it — URL_HASH_WARN_CHARS (already exported and used in FengShuiPanel) is the single source of truth. [src/components/ShareExportModal.tsx:69]
+delete: RoomStore type + stray exports — `export type RoomStore` never imported; wallById, MIN_WALL_MM, MAX_WALL_MM, pointInPolygon are exported but only used inside their own modules. Drop the `export` keywords. [src/state/roomStore.ts:168, src/engine/geometry.ts:182, src/engine/wallEdit.ts:5-6]
+
+net: -430 lines, -2 deps possible.

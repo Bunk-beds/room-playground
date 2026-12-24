@@ -88,7 +88,7 @@ test.describe("CUJ 1: reshape the room", () => {
     expect(await wallCount(page)).toBe(4);
 
     // 1. click the top wall's length label and type a new exact length (default units: cm)
-    const label = await mmToScreen(page, 2000, -220);
+    const label = await mmToScreen(page, 2000, -320);
     await page.mouse.click(label.x, label.y);
     const input = page.getByLabel("Wall length");
     await expect(input).toBeVisible();
