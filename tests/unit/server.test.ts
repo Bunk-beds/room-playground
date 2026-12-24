@@ -78,7 +78,7 @@ beforeAll(async () => {
   try {
     await waitForServer(`${baseUrl}/api/analyze`);
   } catch (err) {
-    throw new Error(`${(err as Error).message}\nserver stderr:\n${stderr.join("")}`);
+    throw new Error(`${(err as Error).message}\nserver stderr:\n${stderr.join("")}`, { cause: err });
   }
 });
 
