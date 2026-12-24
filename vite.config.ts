@@ -10,6 +10,17 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom"],
+          konva: ["konva", "react-konva"],
+          zod: ["zod"],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       "/api": "http://localhost:3001",
