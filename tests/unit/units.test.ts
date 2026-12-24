@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { displayToMm, formatDimension, mmToDisplay } from "@/engine/units";
+import { displayToMm, formatDimension } from "@/engine/units";
 
 describe("unit conversion", () => {
   it("converts mm to and from centimetres", () => {
-    expect(mmToDisplay(1234, "cm")).toBeCloseTo(123.4);
     expect(displayToMm(123.4, "cm")).toBe(1234);
   });
 
   it("converts mm to and from metres", () => {
-    expect(mmToDisplay(2500, "m")).toBeCloseTo(2.5);
     expect(displayToMm(2.5, "m")).toBe(2500);
   });
 
   it("converts mm to inches and rounds to integer mm", () => {
-    expect(mmToDisplay(25.4, "ft_in")).toBeCloseTo(1);
     expect(displayToMm(10, "ft_in")).toBe(254);
     expect(displayToMm(1.234, "cm")).toBe(12); // rounds to integer mm
   });

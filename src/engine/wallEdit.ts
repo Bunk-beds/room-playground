@@ -2,8 +2,8 @@ import type { RoomPlan, RoomWall } from "@/types/room";
 import type { Pt } from "./geometry";
 
 /** Schema limits from RoomWallSchema; edits outside them would fail validation. */
-export const MIN_WALL_MM = 300;
-export const MAX_WALL_MM = 25000;
+const MIN_WALL_MM = 300;
+const MAX_WALL_MM = 25000;
 
 const NEAR_MM = 0.5;
 const near = (a: Pt, b: Pt) => Math.abs(a.x - b.x) <= NEAR_MM && Math.abs(a.y - b.y) <= NEAR_MM;

@@ -1,11 +1,5 @@
 import type { DisplayUnits } from "@/types/room";
 
-export function mmToDisplay(mm: number, units: DisplayUnits): number {
-  if (units === "cm") return mm / 10;
-  if (units === "m") return mm / 1000;
-  return mm / 25.4;
-}
-
 export function displayToMm(value: number, units: DisplayUnits): number {
   const mm = units === "cm" ? value * 10 : units === "m" ? value * 1000 : value * 25.4;
   return Math.round(mm);

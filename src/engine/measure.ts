@@ -58,7 +58,6 @@ export interface GapMeasure {
   from: Pt;
   /** point on the target (wall segment or other furniture edge) */
   to: Pt;
-  targetId: string;
 }
 
 /** Nearest gap from an item to any wall, with the closest-contact points. */
@@ -69,7 +68,7 @@ export function nearestWallGap(plan: RoomPlan, item: PlacedFurniture): GapMeasur
     for (const [a, b] of edges) {
       const m = segSegClosest(a, b, w.startMm, w.endMm);
       if (!best || m.dist < best.distanceMm)
-        best = { distanceMm: m.dist, from: m.pa, to: m.pb, targetId: w.wallId };
+        best = { distanceMm: m.dist, from: m.pa, to: m.pb };
     }
   }
   return best;
@@ -86,7 +85,7 @@ export function nearestObstacleGap(plan: RoomPlan, item: PlacedFurniture): GapMe
       for (const [c, d] of polyEdges(furnitureCorners(other))) {
         const m = segSegClosest(a, b, c, d);
         if (!best || m.dist < best.distanceMm)
-          best = { distanceMm: m.dist, from: m.pa, to: m.pb, targetId: other.instanceId };
+          best = { distanceMm: m.dist, from: m.pa, to: m.pb };
       }
     }
   }

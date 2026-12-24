@@ -82,7 +82,6 @@ describe("nearestObstacleGap", () => {
     plan.furniture = [a, b];
     const gap = nearestObstacleGap(plan, a)!;
     expect(gap.distanceMm).toBeCloseTo(400); // 2200-400 - (1000+400)
-    expect(gap.targetId).toBe("f2");
   });
 
   it("ignores rugs and itself", () => {
