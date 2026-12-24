@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FurnitureCategorySchema } from "@/types/room";
 import type { FurnitureCategory } from "@/types/room";
 
 export interface CustomFurnitureDraft {
@@ -15,19 +16,8 @@ interface CustomFurnitureModalProps {
   onCancel: () => void;
 }
 
-const CATEGORIES: FurnitureCategory[] = [
-  "bed",
-  "wardrobe",
-  "desk",
-  "sofa",
-  "table",
-  "chair",
-  "mirror",
-  "storage",
-  "nightstand",
-  "rug",
-  "other",
-];
+const CATEGORIES: readonly (typeof FurnitureCategorySchema.options)[number][] =
+  FurnitureCategorySchema.options;
 
 export function CustomFurnitureModal({ onConfirm, onCancel }: CustomFurnitureModalProps) {
   const [label, setLabel] = useState("");

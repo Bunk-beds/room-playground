@@ -165,4 +165,3 @@ export function useRoomStore(initialPlan: RoomPlan) {
   };
 }
 
-export type RoomStore = ReturnType<typeof useRoomStore>;

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type RefObject } from "react";
 import type Konva from "konva";
+import { URL_HASH_WARN_CHARS } from "@/types/room";
 import type { RoomPlan } from "@/types/room";
 import { downloadPlanJson, encodePlanToHash, parsePlanJson } from "@/state/persistence";
 
@@ -64,7 +65,7 @@ export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExp
           </div>
           {tooLong && (
             <p className="notice">
-              This link is longer than {4000} characters. Some chat apps and email clients truncate very long links.
+              This link is longer than {URL_HASH_WARN_CHARS} characters. Some chat apps and email clients truncate very long links.
             </p>
           )}
         </div>

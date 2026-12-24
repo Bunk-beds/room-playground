@@ -66,14 +66,6 @@ export function loadDraftFromLocalStorage(): RoomPlan | null {
   }
 }
 
-export function clearDraft(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // private mode etc.; nothing to do
-  }
-}
-
 // --- Named boards ("My Boards") -------------------------------------------
 // A board is a named, saved plan. The board you are editing is the draft;
 // autosave keeps the stored copy in sync so every session has exactly one
