@@ -132,6 +132,39 @@ export const RoomContextSchema = z.object({
 });
 export type RoomContext = z.infer<typeof RoomContextSchema>;
 
+const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+// accentWallId: null means "no accent wall"; absent parses to null too.
+export const DesignSchema = z.object({
+  wallColor: HexColorSchema.default("#f5f1e8"),
+  wallPattern: z.enum(["plain", "stripe", "dot", "panel"]).default("plain"),
+  accentWallId: z.string().min(1).nullable().default(null),
+  floorColor: HexColorSchema.default("#d9cbb8"),
+  floorPattern: z.enum(["plain", "wood", "tile", "concrete"]).default("plain"),
+  windowFrame: HexColorSchema.default("#3d3a33"),
+  windowGlass: z.enum(["clear", "tinted", "frosted"]).default("clear"),
+  windowMullions: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(1),
+  doorColor: HexColorSchema.default("#f5f1e8"),
+});
+export type Design = z.infer<typeof DesignSchema>;
+// Canonical defaults for a plan whose `design` key is entirely absent.
+export const DESIGN_DEFAULTS: Design = DesignSchema.parse({});
+
+// Muted, desaturated tones consistent with the schema defaults above.
+export const DESIGN_PRESETS = {
+  wallColors: [
+    "#f5f1e8", "#ece5d8", "#ded5c4", "#c9bda9",
+    "#b8c4b1", "#a3b5aa", "#9fb3c8", "#8d9db6",
+    "#c8a9a2", "#b98f85", "#d8c8b0", "#e5d9c3",
+  ] as const,
+  floorColors: [
+    "#d9cbb8", "#c4b49a", "#a98f6f", "#8a6f4d",
+    "#b0aaa0", "#9a958c", "#c8bfae", "#7d6a52",
+  ] as const,
+  windowFrameColors: ["#3d3a33", "#f5f1e8", "#8a6f4d", "#5b8db8"] as const,
+  doorColors: ["#f5f1e8", "#e8e0d0", "#c8b08f", "#8a6f4d"] as const,
+} as const;
+
 export const RoomPlanSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -140,6 +173,9 @@ export const RoomPlanSchema = z
     architecturalElements: z.array(ArchitecturalElementSchema).max(32),
     furniture: z.array(PlacedFurnitureSchema).max(40),
     context: RoomContextSchema,
+    // Optional (not .default()-materialized) so old plans round-trip unchanged
+    // through persistence; treat undefined design as DESIGN_DEFAULTS.
+    design: DesignSchema.optional(),
   })
   .superRefine((plan, ctx) => {
     const ids = new Set<string>();
