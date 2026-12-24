@@ -335,6 +335,8 @@ export default function App() {
             dark={theme === "dark"}
             onSelect={actions.select}
             onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+            onElementChange={actions.updateElement}
+            onItemTransform={(id, patch) => actions.updateFurniture(id, patch, true)}
             onWallsChange={actions.setWalls}
             onStageReady={(stage) => {
               stageRef.current = stage;
