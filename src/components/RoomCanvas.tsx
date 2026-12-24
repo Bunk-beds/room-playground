@@ -27,6 +27,8 @@ const PALETTES = {
     collision: "#b3402e",
     ink: "#23211c",
     front: "#0f6b5c",
+    pill: "rgba(255, 255, 255, 0.85)",
+    pillStroke: "rgba(35, 33, 28, 0.3)",
     cat: {
       bed: "#dbe7f0",
       wardrobe: "#e8dcc8",
@@ -54,6 +56,8 @@ const PALETTES = {
     collision: "#e0705c",
     ink: "#ece9e1",
     front: "#3fa492",
+    pill: "rgba(18, 17, 14, 0.88)",
+    pillStroke: "rgba(236, 233, 225, 0.35)",
     cat: {
       bed: "#2c3e50",
       wardrobe: "#4a3f2e",
@@ -256,8 +260,39 @@ export function RoomCanvas({
   const floorItems = plan.furniture.filter((f) => f.layer === "floor");
   const obstacleItems = plan.furniture.filter((f) => f.layer === "obstacle");
 
+  // Label pills: truncate to one line, and drop a label when it would sit on
+  // top of an already-placed label. The selected item wins ties; otherwise the
+  // earlier item in plan order keeps its label.
+  // ponytail: axis-aligned boxes, rotation ignored — exact AABBs need SAT for
+  // arbitrary angles; 0/90 deg (the common case) is unaffected.
+  const labels = useMemo(() => {
+    type Box = { x: number; y: number; hw: number; hh: number };
+    const candidates = plan.furniture.map((item) => {
+      const fs = Math.min(120, Math.min(item.widthMm, item.depthMm) / 3.2);
+      const text = item.label.length > 26 ? `${item.label.slice(0, 24).trimEnd()}…` : item.label;
+      const pw = text.length * fs * 0.52 + 36;
+      const fh = fs * 1.5;
+      return { item, text, fs, pw, fh, selected: item.instanceId === selectedId };
+    });
+    // selected first, then plan order
+    const ordered = candidates
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => Number(b.c.selected) - Number(a.c.selected) || a.i - b.i);
+    const placed: Box[] = [];
+    const out = new Map<string, { text: string; fs: number; pw: number; fh: number }>();
+    for (const { c } of ordered) {
+      const box = { x: c.item.xMm, y: c.item.yMm, hw: c.pw / 2, hh: c.fh / 2 };
+      if (placed.some((t) => Math.abs(t.x - box.x) < t.hw + box.hw && Math.abs(t.y - box.y) < t.hh + box.hh))
+        continue;
+      placed.push(box);
+      out.set(c.item.instanceId, { text: c.text, fs: c.fs, pw: c.pw, fh: c.fh });
+    }
+    return out;
+  }, [plan.furniture, selectedId]);
+
   const renderFurniture = (item: PlacedFurniture) => {
     const selected = item.instanceId === selectedId;
+    const lab = labels.get(item.instanceId);
     const collided = collisionIds.has(item.instanceId);
     const isRug = item.category === "rug" || item.layer === "floor";
     const fill = pal.cat[item.category] ?? pal.cat.other!;
@@ -315,19 +350,29 @@ export function RoomCanvas({
           opacity={0.8}
           listening={false}
         />
-        <Text
-          text={item.label}
-          x={0}
-          y={0}
-          width={Math.max(item.widthMm, item.depthMm)}
-          align="center"
-          verticalAlign="middle"
-          fontSize={Math.min(120, Math.min(item.widthMm, item.depthMm) / 3.2)}
-          fill={pal.ink}
-          listening={false}
-          wrap="none"
-          ellipsis
-        />
+        {lab && (
+          <Group listening={false}>
+            <Rect
+              x={-lab.pw / 2}
+              y={-lab.fh / 2}
+              width={lab.pw}
+              height={lab.fh}
+              cornerRadius={10}
+              fill={pal.pill}
+              stroke={pal.pillStroke}
+              strokeWidth={3}
+            />
+            <Text
+              text={lab.text}
+              x={-lab.pw / 2 + 14}
+              y={0}
+              verticalAlign="middle"
+              fontSize={lab.fs}
+              fill={pal.ink}
+              listening={false}
+            />
+          </Group>
+        )}
       </Group>
     );
   };

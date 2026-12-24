@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #f4f2ee;
   --surface: #ffffff;
   --surface-2: #eceae4;
@@ -18,6 +19,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1c1b18;
   --surface: #26241f;
   --surface-2: #322f29;
@@ -190,7 +192,20 @@ button[aria-pressed="true"] {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 6px 8px;
-  background: var(--surface);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* Every other form control (catalog filters, wall-length edit) gets the same
+   theme-aware treatment so dark mode has no white gaps. */
+input,
+select,
+textarea {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
 }
 
 .field textarea {
@@ -342,6 +357,7 @@ button[aria-pressed="true"] {
 
 .row > * {
   flex: 1;
+  min-width: 0;
 }
 
 .small {
@@ -389,7 +405,7 @@ button[aria-pressed="true"] {
   }
 
   .catalog {
-    max-height: 220px;
+    max-height: 420px;
     border-right: none;
     border-top: 1px solid var(--border);
   }
@@ -398,5 +414,11 @@ button[aria-pressed="true"] {
     max-height: 300px;
     border-left: none;
     border-top: 1px solid var(--border);
+  }
+
+  /* keep the hint clear of the room and of the (wider) zoom/vertex controls */
+  .canvas-hint {
+    bottom: 56px;
+    right: 8px;
   }
 }
