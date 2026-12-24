@@ -59,7 +59,7 @@ export function ElementsPanel({ plan, onAddElement, onUpdateElement, onRemoveEle
       <h2>Doors &amp; windows</h2>
       <div className="row" style={{ flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {(["door", "window", "radiator", "pillar"] as const).map((type) => (
-          <button key={type} onClick={() => onAddElement(newElement(type, plan))}>
+          <button key={type} className="quick-add" onClick={() => onAddElement(newElement(type, plan))}>
             + {TYPE_LABEL[type]}
           </button>
         ))}

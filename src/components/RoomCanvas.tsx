@@ -853,10 +853,7 @@ export function RoomCanvas({
         </Layer>
       </Stage>
       <div className="canvas-hint">
-        Drag items to move, arrows to nudge, R to rotate, ⌘/Ctrl+D to duplicate, Delete to remove, scroll to zoom,
-        drag empty space to pan. Click a wall label to edit its length, double-click a wall to add a vertex, drag a
-        vertex handle to reshape, click a vertex then “Remove vertex” to merge walls. Select an item to see its
-        gaps to walls and neighbours.
+        Drag walls, corners, or items · Click wall lengths to edit · Double-click wall to split
       </div>
       {editingWall && editLabelPos && (
         <input
