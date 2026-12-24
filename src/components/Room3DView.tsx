@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { FurnitureCategory, RoomPlan } from "@/types/room";
+import { wallSpan } from "@/engine/geometry";
+import { formatDimension } from "@/engine/units";
+
+const DEFAULT_HEIGHT_MM: Record<FurnitureCategory, number> = {
+  bed: 550,
+  wardrobe: 2010,
+  desk: 750,
+  sofa: 850,
+  table: 750,
+  chair: 820,
+  mirror: 1700,
+  storage: 1350,
+  nightstand: 550,
+  rug: 15,
+  other: 800,
+};
+
+const CAT_HEX: Record<FurnitureCategory, number> = {
+  bed: 0xc8dbe8,
+  wardrobe: 0xdccfb9,
+  desk: 0xd8c6b0,
+  sofa: 0xc5d6c5,
+  table: 0xdecbb2,
+  chair: 0xdfd3c2,
+  mirror: 0xc5dde8,
+  storage: 0xd9cebc,
+  nightstand: 0xddd0bf,
+  rug: 0xe3ddd0,
+  other: 0xd6d6d6,
+};
+
+const M = 1000; // 1000 mm = 1 Three.js unit (meter)
+
+export interface Room3DViewProps {
+  plan: RoomPlan;
+  selectedId: string | null;
+  snapEnabled: boolean;
+  dark: boolean;
+  onSelect: (id: string | null) => void;
+  onMoveCommit: (id: string, xMm: number, yMm: number) => void;
+}
+
+export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommit }: Room3DViewProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [ceilingMm, setCeilingMm] = useState(2400);
+  const [resetTick, setResetTick] = useState(0);
+
+  // Keep latest callbacks in refs so the Three.js scene doesn't tear down on prop changes
+  const cbRef = useRef({ onSelect, onMoveCommit, snapEnabled });
+  useEffect(() => {
+    cbRef.current = { onSelect, onMoveCommit, snapEnabled };
+  }, [onSelect, onMoveCommit, snapEnabled]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(dark ? 0x1c1b18 : 0xf4f2ee);
+
+    const w = host.clientWidth || 800;
+    const h = host.clientHeight || 600;
+    const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.innerHTML = "";
+    host.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 1.2;
+    controls.maxDistance = 30;
+
+    // Room bounds & center
+    const pts = plan.walls.flatMap((wl) => [wl.startMm, wl.endMm]);
+    const minX = Math.min(...pts.map((p) => p.x)) / M;
+    const maxX = Math.max(...pts.map((p) => p.x)) / M;
+    const minZ = Math.min(...pts.map((p) => p.y)) / M;
+    const maxZ = Math.max(...pts.map((p) => p.y)) / M;
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const span = Math.max(maxX - minX, maxZ - minZ, 3);
+
+    camera.position.set(cx + span * 1.15, span * 0.95, cz + span * 1.15);
+    controls.target.set(cx, 0.7, cz);
+    controls.update();
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.65 : 0.78));
+    const dir = new THREE.DirectionalLight(0xffffff, dark ? 0.75 : 0.85);
+    dir.position.set(cx + span, span * 1.6, cz + span * 0.8);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    scene.add(dir);
+
+    // Floor polygon (Shape in XY, rotated -90 deg around X -> XZ plane)
+    if (plan.walls.length >= 3) {
+      const shape = new THREE.Shape();
+      plan.walls.forEach((wl, idx) => {
+        const x = wl.startMm.x / M;
+        const y = -wl.startMm.y / M;
+        if (idx === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      });
+      shape.closePath();
+      const floorGeo = new THREE.ShapeGeometry(shape);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: dark ? 0x2a2823 : 0xffffff,
+        roughness: 0.9,
+        side: THREE.DoubleSide,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+    }
+
+    // Walls (translucent so you can orbit around and still see inside)
+    const wallH = ceilingMm / M;
+    const wallThick = 0.09;
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: dark ? 0x3b3831 : 0xe9e4da,
+      roughness: 0.85,
+      transparent: true,
+      opacity: 0.55,
+    });
+    const wallEdgeMat = new THREE.LineBasicMaterial({ color: dark ? 0x8c867a : 0x6d675c });
+
+    for (const wl of plan.walls) {
+      const dx = (wl.endMm.x - wl.startMm.x) / M;
+      const dz = (wl.endMm.y - wl.startMm.y) / M;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.05) continue;
+      const geo = new THREE.BoxGeometry(len, wallH, wallThick);
+      const mesh = new THREE.Mesh(geo, wallMat);
+      mesh.position.set((wl.startMm.x + wl.endMm.x) / (2 * M), wallH / 2, (wl.startMm.y + wl.endMm.y) / (2 * M));
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wallEdgeMat);
+      mesh.add(edges);
+    }
+
+    // Architectural elements (doors, windows, radiators, pillars)
+    for (const el of plan.architecturalElements) {
+      if (el.type === "pillar" && el.xMm !== undefined && el.yMm !== undefined) {
+        const pw = el.widthMm / M;
+        const pd = (el.depthMm ?? el.widthMm) / M;
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(pw, wallH, pd),
+          new THREE.MeshStandardMaterial({ color: 0x8a857a, roughness: 0.8 }),
+        );
+        mesh.position.set(el.xMm / M, wallH / 2, el.yMm / M);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        continue;
+      }
+      const spanInfo = wallSpan(plan, el);
+      if (!spanInfo) continue;
+      const dx = (spanInfo.end.x - spanInfo.start.x) / M;
+      const dz = (spanInfo.end.y - spanInfo.start.y) / M;
+      const len = Math.hypot(dx, dz);
+      const z0 = el.type === "window" ? 0.9 : el.type === "radiator" ? 0.12 : 0;
+      const z1 =
+        el.type === "window"
+          ? Math.min(wallH - 0.15, 2.1)
+          : el.type === "radiator"
+            ? 0.72
+            : Math.min(wallH - 0.1, 2.1);
+      const hEl = Math.max(0.1, z1 - z0);
+      const color = el.type === "window" ? 0x7fb2d9 : el.type === "radiator" ? 0xc98a7d : 0x9c8b75;
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(len, hEl, el.type === "radiator" ? 0.14 : 0.12),
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.5,
+          transparent: el.type === "window",
+          opacity: el.type === "window" ? 0.6 : 0.9,
+        }),
+      );
+      mesh.position.set(
+        (spanInfo.start.x + spanInfo.end.x) / (2 * M),
+        z0 + hEl / 2,
+        (spanInfo.start.y + spanInfo.end.y) / (2 * M),
+      );
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      scene.add(mesh);
+    }
+
+    // Furniture meshes (interactive: click to select, drag to move on floor)
+    const furnitureMeshes: THREE.Mesh[] = [];
+    for (const item of plan.furniture) {
+      const hMm = item.heightMm ?? DEFAULT_HEIGHT_MM[item.category] ?? 800;
+      const geo = new THREE.BoxGeometry(item.widthMm / M, hMm / M, item.depthMm / M);
+      const isSelected = item.instanceId === selectedId;
+      const mat = new THREE.MeshStandardMaterial({
+        color: CAT_HEX[item.category] ?? CAT_HEX.other,
+        roughness: 0.7,
+        emissive: isSelected ? 0x0f6b5c : 0x000000,
+        emissiveIntensity: isSelected ? 0.22 : 0,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(item.xMm / M, hMm / (2 * M), item.yMm / M);
+      mesh.rotation.y = -(item.rotationDeg * Math.PI) / 180;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { instanceId: item.instanceId, item };
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: isSelected ? 0x0f6b5c : 0x3d3a33 }),
+      );
+      mesh.add(edges);
+      scene.add(mesh);
+      furnitureMeshes.push(mesh);
+    }
+
+    // Raycaster for clicking & dragging furniture on the y=0 floor plane
+    const raycaster = new THREE.Raycaster();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const pointer = new THREE.Vector2();
+    const hitPoint = new THREE.Vector3();
+    let dragging: { mesh: THREE.Mesh; offsetX: number; offsetZ: number; moved: boolean } | null = null;
+
+    const setPointer = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      setPointer(e);
+      const hits = raycaster.intersectObjects(furnitureMeshes, false);
+      if (hits.length > 0) {
+        const mesh = hits[0]!.object as THREE.Mesh;
+        const id = mesh.userData.instanceId as string;
+        cbRef.current.onSelect(id);
+        if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+          dragging = {
+            mesh,
+            offsetX: mesh.position.x - hitPoint.x,
+            offsetZ: mesh.position.z - hitPoint.z,
+            moved: false,
+          };
+          controls.enabled = false;
+          renderer.domElement.style.cursor = "grabbing";
+        }
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      setPointer(e);
+      if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+        dragging.moved = true;
+        dragging.mesh.position.x = hitPoint.x + dragging.offsetX;
+        dragging.mesh.position.z = hitPoint.z + dragging.offsetZ;
+      }
+    };
+
+    const onPointerUp = () => {
+      if (!dragging) return;
+      const d = dragging;
+      dragging = null;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = "";
+      if (d.moved) {
+        const snap = (v: number) => (cbRef.current.snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
+        const xMm = snap(d.mesh.position.x * M);
+        const yMm = snap(d.mesh.position.z * M);
+        const id = d.mesh.userData.instanceId as string;
+        cbRef.current.onMoveCommit(id, xMm, yMm);
+      }
+    };
+
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+
+    const ro = new ResizeObserver(() => {
+      const nw = host.clientWidth || 800;
+      const nh = host.clientHeight || 600;
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nw, nh);
+    });
+    ro.observe(host);
+
+    let raf = 0;
+    const animate = () => {
+      raf = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      controls.dispose();
+      renderer.dispose();
+    };
+  }, [plan, selectedId, dark, ceilingMm, resetTick]);
+
+  return (
+    <div style={{ width: "100%", height: "100%", position: "relative" }}>
+      <div ref={hostRef} style={{ width: "100%", height: "100%" }} aria-label="3D Three.js room view" />
+      <div className="iso-controls" aria-label="3D view controls">
+        <button onClick={() => setResetTick((t) => t + 1)}>Reset camera</button>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          Ceiling: {formatDimension(ceilingMm, plan.unitsDisplay)}
+          <input
+            type="range"
+            min={2000}
+            max={3600}
+            step={100}
+            value={ceilingMm}
+            onChange={(e) => setCeilingMm(Number(e.target.value))}
+            aria-label="Ceiling height"
+          />
+        </label>
+        <span className="small">Drag empty space to orbit · Scroll to zoom · Drag furniture to move</span>
+      </div>
+    </div>
+  );
+}
+
+export default Room3DView;

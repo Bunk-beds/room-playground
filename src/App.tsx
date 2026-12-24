@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type Konva from "konva";
 import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
 import { detectCollisions, roomCentroid } from "@/engine/geometry";
@@ -22,7 +22,7 @@ import { BoardsModal } from "@/components/BoardsModal";
 import { CatalogSidebar } from "@/components/CatalogSidebar";
 import { CustomFurnitureModal, type CustomFurnitureDraft } from "@/components/CustomFurnitureModal";
 import { RoomCanvas } from "@/components/RoomCanvas";
-import { RoomIsoView } from "@/components/RoomIsoView";
+const Room3DView = lazy(() => import("@/components/Room3DView"));
 import { RoomContextPanel } from "@/components/RoomContextPanel";
 import { ElementsPanel } from "@/components/ElementsPanel";
 import { SelectionBar } from "@/components/SelectionBar";
@@ -340,7 +340,16 @@ export default function App() {
             }}
           />
         ) : (
-          <RoomIsoView plan={plan} selectedId={selectedId} dark={theme === "dark"} onSelect={actions.select} />
+          <Suspense fallback={<div className="empty-hint">Loading 3D view…</div>}>
+            <Room3DView
+              plan={plan}
+              selectedId={selectedId}
+              snapEnabled={snapEnabled}
+              dark={theme === "dark"}
+              onSelect={actions.select}
+              onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+            />
+          </Suspense>
         )}
         {selected && (
           <SelectionBar
