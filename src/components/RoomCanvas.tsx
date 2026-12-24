@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
 import Konva from "konva";
-import type { PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
+import type { ArchitecturalElement, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 import { nearestObstacleGap, nearestWallGap } from "@/engine/measure";
 import {
   doorSwingPolygon,
   pillarPolygon,
   pointInRoom,
   radiatorPolygon,
+  rotatePoint,
   roomCentroid,
   wallSpan,
   type Pt,
 } from "@/engine/geometry";
+import {
+  clampFurnitureDim,
+  clampWallOffset,
+  normalizeDeg,
+  resizeAlongWall,
+  snapAngleDeg,
+} from "@/engine/elementEdit";
 import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho } from "@/engine/wallEdit";
 import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
 import { displayToMm, formatDimension } from "@/engine/units";
@@ -102,6 +110,8 @@ interface RoomCanvasProps {
   dark: boolean;
   onSelect: (id: string | null) => void;
   onMoveCommit: (id: string, x: number, y: number) => void;
+  onElementChange: (id: string, patch: Partial<ArchitecturalElement>) => void;
+  onItemTransform: (id: string, patch: Partial<PlacedFurniture>) => void;
   onWallsChange: (walls: RoomWall[]) => void;
   onStageReady?: (stage: Konva.Stage | null) => void;
 }
@@ -118,6 +128,8 @@ export function RoomCanvas({
   dark,
   onSelect,
   onMoveCommit,
+  onElementChange,
+  onItemTransform,
   onWallsChange,
   onStageReady,
 }: RoomCanvasProps) {
@@ -139,14 +151,36 @@ export function RoomCanvas({
   const [selectedVertex, setSelectedVertex] = useState<Pt | null>(null);
   const [liveWalls, setLiveWalls] = useState<RoomWall[] | null>(null);
   const [liveItemPos, setLiveItemPos] = useState<{ id: string; xMm: number; yMm: number } | null>(null);
+  const [liveEl, setLiveEl] = useState<{ id: string; patch: Partial<ArchitecturalElement> } | null>(null);
+  const [liveTransform, setLiveTransform] = useState<{ id: string; patch: Partial<PlacedFurniture> } | null>(null);
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const [hoverWallId, setHoverWallId] = useState<string | null>(null);
   const [hoverVertexIdx, setHoverVertexIdx] = useState<number | null>(null);
   const vertexDragRef = useRef<{ basePlan: RoomPlan; from: Pt } | null>(null);
   const wallDragRef = useRef<{ basePlan: RoomPlan; wallId: string; startMm: Pt; dx: number; dy: number } | null>(null);
+  const elDragRef = useRef<{
+    id: string;
+    kind: "move" | "start" | "end" | "pillar";
+    startMm: Pt;
+    baseOffset: number;
+    baseWidth: number;
+    baseX: number;
+    baseY: number;
+    last: Partial<ArchitecturalElement>;
+  } | null>(null);
+  const xfDragRef = useRef<{ id: string; kind: "rotate" | "width" | "depth"; last: Partial<PlacedFurniture> } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
-  const displayPlan = useMemo(() => (liveWalls ? { ...plan, walls: liveWalls } : plan), [plan, liveWalls]);
+  const displayPlan = useMemo(() => {
+    if (!liveWalls && !liveEl) return plan;
+    return {
+      ...plan,
+      walls: liveWalls ?? plan.walls,
+      architecturalElements: liveEl
+        ? plan.architecturalElements.map((e) => (e.id === liveEl.id ? { ...e, ...liveEl.patch } : e))
+        : plan.architecturalElements,
+    };
+  }, [plan, liveWalls, liveEl]);
 
   const bounds = useMemo(() => {
     const pts = plan.walls.flatMap((w) => [w.startMm, w.endMm]);
@@ -244,6 +278,121 @@ export function RoomCanvas({
     y: (p.y - view.y) / view.scale,
   });
 
+  const wallLenMm = (w: RoomWall) => Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
+  const setCursor = (c: string) => {
+    const el = stageRef.current?.container();
+    if (el) el.style.cursor = c;
+  };
+  const pointerMm = (): Pt | null => {
+    const p = stageRef.current?.getPointerPosition();
+    return p ? toMm(p) : null;
+  };
+
+  // --- architectural element manipulation (task-6) -------------------------
+  const selectedElement = plan.architecturalElements.find((e) => e.id === selectedId) ?? null;
+
+  const startElDrag = (el: ArchitecturalElement, kind: "move" | "start" | "end" | "pillar") => {
+    const p = pointerMm();
+    if (!p) return;
+    elDragRef.current = {
+      id: el.id,
+      kind,
+      startMm: p,
+      baseOffset: el.offsetMm ?? 0,
+      baseWidth: el.widthMm,
+      baseX: el.xMm ?? 0,
+      baseY: el.yMm ?? 0,
+      last: {},
+    };
+    if (el.id !== selectedId) onSelect(el.id);
+    setCursor("grabbing");
+  };
+
+  const onElDragMove = (node: Konva.Node) => {
+    const d = elDragRef.current;
+    const p = pointerMm();
+    if (!d || !p) return;
+    const el = displayPlan.architecturalElements.find((x) => x.id === d.id);
+    if (!el) return;
+    if (d.kind === "pillar") {
+      const patch = {
+        xMm: Math.round(d.baseX + snap(p.x - d.startMm.x)),
+        yMm: Math.round(d.baseY + snap(p.y - d.startMm.y)),
+      };
+      d.last = patch;
+      setLiveEl({ id: d.id, patch });
+      node.position({ x: 0, y: 0 });
+      return;
+    }
+    const wall = displayPlan.walls.find((w) => w.wallId === el.wallId);
+    if (!wall) return;
+    const len = wallLenMm(wall);
+    const u = { x: (wall.endMm.x - wall.startMm.x) / (len || 1), y: (wall.endMm.y - wall.startMm.y) / (len || 1) };
+    let patch: Partial<ArchitecturalElement>;
+    if (d.kind === "move") {
+      const dragDist = (p.x - d.startMm.x) * u.x + (p.y - d.startMm.y) * u.y;
+      const raw = d.baseOffset + dragDist;
+      patch = { offsetMm: Math.round(clampWallOffset(snapEnabled ? snap(raw) : raw, d.baseWidth, len)) };
+    } else {
+      const t = (p.x - wall.startMm.x) * u.x + (p.y - wall.startMm.y) * u.y;
+      patch = resizeAlongWall(d.baseOffset, d.baseWidth, len, d.kind, snapEnabled ? snap(t) : t);
+    }
+    d.last = patch;
+    setLiveEl({ id: d.id, patch });
+    node.position({ x: 0, y: 0 });
+  };
+
+  const onElDragEnd = (node: Konva.Node) => {
+    const d = elDragRef.current;
+    elDragRef.current = null;
+    node.position({ x: 0, y: 0 });
+    setLiveEl(null);
+    setCursor("");
+    if (d && Object.keys(d.last).length > 0) onElementChange(d.id, d.last);
+  };
+
+  // --- furniture rotate / resize handles (task-6) --------------------------
+  const startFurnDrag = (item: PlacedFurniture, kind: "rotate" | "width" | "depth") => {
+    xfDragRef.current = { id: item.instanceId, kind, last: {} };
+    setCursor("grabbing");
+  };
+
+  const onFurnDragMove = (node: Konva.Node) => {
+    const d = xfDragRef.current;
+    const p = pointerMm();
+    if (!d || !p) return;
+    const item = plan.furniture.find((f) => f.instanceId === d.id);
+    if (!item) return;
+    const vx = p.x - item.xMm;
+    const vy = p.y - item.yMm;
+    let patch: Partial<PlacedFurniture>;
+    if (d.kind === "rotate") {
+      // handle sits at local (0, -r): world offset is (r·sinθ, -r·cosθ)
+      const deg = normalizeDeg(snapAngleDeg((Math.atan2(vx, -vy) * 180) / Math.PI));
+      patch = { rotationDeg: Math.round(deg) };
+    } else {
+      const axis =
+        d.kind === "width" ? rotatePoint({ x: 1, y: 0 }, item.rotationDeg) : rotatePoint({ x: 0, y: 1 }, item.rotationDeg);
+      const extent = snapEnabled ? snap(2 * Math.abs(vx * axis.x + vy * axis.y)) : 2 * Math.abs(vx * axis.x + vy * axis.y);
+      patch = d.kind === "width" ? { widthMm: clampFurnitureDim(extent) } : { depthMm: clampFurnitureDim(extent) };
+    }
+    d.last = patch;
+    setLiveTransform({ id: d.id, patch });
+    node.position({ x: 0, y: 0 });
+  };
+
+  const onFurnDragEnd = (node: Konva.Node) => {
+    const d = xfDragRef.current;
+    xfDragRef.current = null;
+    node.position({ x: 0, y: 0 });
+    setLiveTransform(null);
+    setCursor("");
+    if (d && Object.keys(d.last).length > 0) onItemTransform(d.id, d.last);
+  };
+
+  const shownItems = (items: PlacedFurniture[]) =>
+    liveTransform ? items.map((f) => (f.instanceId === liveTransform.id ? { ...f, ...liveTransform.patch } : f)) : items;
+
   const commitWallLength = () => {
     if (!editingWallId) return;
     const value = Number(editValue);
@@ -333,11 +482,15 @@ export function RoomCanvas({
   const selectedItem = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
   const activeItem = useMemo(() => {
     if (!selectedItem) return null;
-    if (liveItemPos && liveItemPos.id === selectedItem.instanceId) {
-      return { ...selectedItem, xMm: liveItemPos.xMm, yMm: liveItemPos.yMm };
+    let it = selectedItem;
+    if (liveItemPos && liveItemPos.id === it.instanceId) {
+      it = { ...it, xMm: liveItemPos.xMm, yMm: liveItemPos.yMm };
     }
-    return selectedItem;
-  }, [selectedItem, liveItemPos]);
+    if (liveTransform && liveTransform.id === it.instanceId) {
+      it = { ...it, ...liveTransform.patch };
+    }
+    return it;
+  }, [selectedItem, liveItemPos, liveTransform]);
   const wallGap = useMemo(() => (activeItem ? nearestWallGap(displayPlan, activeItem) : null), [displayPlan, activeItem]);
   const obstacleGap = useMemo(
     () => (activeItem ? nearestObstacleGap(displayPlan, activeItem) : null),
@@ -491,28 +644,214 @@ export function RoomCanvas({
             />
           </Group>
         )}
+        {selected && (
+          <Group>
+            {/* rotate handle above the back edge; drag orbits the item center */}
+            <Line
+              points={[0, -item.depthMm / 2, 0, -(item.depthMm / 2 + 220)]}
+              stroke={pal.select}
+              strokeWidth={20}
+              opacity={0.7}
+              listening={false}
+            />
+            <Line
+              points={[0, -(item.depthMm / 2 + 259), 0, -(item.depthMm / 2 + 261)]}
+              stroke={pal.select}
+              strokeWidth={130}
+              lineCap="round"
+              hitStrokeWidth={240}
+              draggable
+              onClick={(e) => {
+                e.cancelBubble = true;
+              }}
+              onTap={(e) => {
+                e.cancelBubble = true;
+              }}
+              onDragStart={() => startFurnDrag(item, "rotate")}
+              onDragMove={(e) => onFurnDragMove(e.target)}
+              onDragEnd={(e) => onFurnDragEnd(e.target)}
+            />
+            {/* width handle on the right edge */}
+            <Line
+              points={[item.widthMm / 2, 0, item.widthMm / 2 + 220, 0]}
+              stroke={pal.select}
+              strokeWidth={20}
+              opacity={0.7}
+              listening={false}
+            />
+            <Line
+              points={[item.widthMm / 2 + 259, 0, item.widthMm / 2 + 261, 0]}
+              stroke={pal.select}
+              strokeWidth={130}
+              lineCap="round"
+              hitStrokeWidth={240}
+              draggable
+              onClick={(e) => {
+                e.cancelBubble = true;
+              }}
+              onTap={(e) => {
+                e.cancelBubble = true;
+              }}
+              onDragStart={() => startFurnDrag(item, "width")}
+              onDragMove={(e) => onFurnDragMove(e.target)}
+              onDragEnd={(e) => onFurnDragEnd(e.target)}
+            />
+            {/* depth handle on the front edge */}
+            <Line
+              points={[0, item.depthMm / 2, 0, item.depthMm / 2 + 220]}
+              stroke={pal.select}
+              strokeWidth={20}
+              opacity={0.7}
+              listening={false}
+            />
+            <Line
+              points={[0, item.depthMm / 2 + 259, 0, item.depthMm / 2 + 261]}
+              stroke={pal.select}
+              strokeWidth={130}
+              lineCap="round"
+              hitStrokeWidth={240}
+              draggable
+              onClick={(e) => {
+                e.cancelBubble = true;
+              }}
+              onTap={(e) => {
+                e.cancelBubble = true;
+              }}
+              onDragStart={() => startFurnDrag(item, "depth")}
+              onDragMove={(e) => onFurnDragMove(e.target)}
+              onDragEnd={(e) => onFurnDragEnd(e.target)}
+            />
+          </Group>
+        )}
       </Group>
     );
   };
 
-  const renderElement = (el: RoomPlan["architecturalElements"][number]) => {
+  const renderElement = (el: ArchitecturalElement) => {
+    const selected = el.id === selectedId;
     if (el.type === "pillar") {
       const poly = pillarPolygon(el);
       if (!poly) return null;
-      return <Line key={el.id} points={flat(poly)} closed fill={pal.pillar} stroke={pal.wall} strokeWidth={20} />;
+      return (
+        <Line
+          key={el.id}
+          points={flat(poly)}
+          closed
+          fill={pal.pillar}
+          stroke={selected ? pal.select : pal.wall}
+          strokeWidth={selected ? 40 : 20}
+          draggable
+          onClick={(e) => {
+            e.cancelBubble = true;
+            onSelect(el.id);
+          }}
+          onTap={(e) => {
+            e.cancelBubble = true;
+            onSelect(el.id);
+          }}
+          onMouseEnter={() => setCursor("grab")}
+          onMouseLeave={() => setCursor("")}
+          onDragStart={() => startElDrag(el, "pillar")}
+          onDragMove={(e) => onElDragMove(e.target)}
+          onDragEnd={(e) => onElDragEnd(e.target)}
+        />
+      );
     }
     const span = wallSpan(displayPlan, el);
     if (!span) return null;
+    // Generous invisible hit area so thin elements are grabbable; a double
+    // click passes through to wall splitting, exactly like the wall itself.
+    const hit = (
+      <Line
+        points={[span.start.x, span.start.y, span.end.x, span.end.y]}
+        stroke="rgba(0,0,0,0)"
+        strokeWidth={1}
+        hitStrokeWidth={260}
+        draggable
+        onClick={(e) => {
+          e.cancelBubble = true;
+          onSelect(el.id);
+        }}
+        onTap={(e) => {
+          e.cancelBubble = true;
+          onSelect(el.id);
+        }}
+        onDblClick={() => addVertexOnWall(el.wallId ?? "")}
+        onDoubleTap={() => addVertexOnWall(el.wallId ?? "")}
+        onMouseEnter={() => setCursor("grab")}
+        onMouseLeave={() => setCursor("")}
+        onDragStart={() => startElDrag(el, "move")}
+        onDragMove={(e) => onElDragMove(e.target)}
+        onDragEnd={(e) => onElDragEnd(e.target)}
+      />
+    );
+    const highlight = selected && (
+      <Line
+        points={[span.start.x, span.start.y, span.end.x, span.end.y]}
+        stroke={pal.select}
+        strokeWidth={150}
+        opacity={0.25}
+        listening={false}
+      />
+    );
+    // Drag these to resize widthMm live; the opposite end stays put.
+    const startHandle =
+      selected && (
+        <Line
+          points={[span.start.x, span.start.y - 1, span.start.x, span.start.y + 1]}
+          stroke={pal.select}
+          strokeWidth={140}
+          lineCap="round"
+          hitStrokeWidth={260}
+          draggable
+          onClick={(e) => {
+            e.cancelBubble = true;
+          }}
+          onTap={(e) => {
+            e.cancelBubble = true;
+          }}
+          onDragStart={() => startElDrag(el, "start")}
+          onDragMove={(e) => onElDragMove(e.target)}
+          onDragEnd={(e) => onElDragEnd(e.target)}
+        />
+      );
+    const endHandle =
+      selected && (
+        <Line
+          points={[span.end.x, span.end.y - 1, span.end.x, span.end.y + 1]}
+          stroke={pal.select}
+          strokeWidth={140}
+          lineCap="round"
+          hitStrokeWidth={260}
+          draggable
+          onClick={(e) => {
+            e.cancelBubble = true;
+          }}
+          onTap={(e) => {
+            e.cancelBubble = true;
+          }}
+          onDragStart={() => startElDrag(el, "end")}
+          onDragMove={(e) => onElDragMove(e.target)}
+          onDragEnd={(e) => onElDragEnd(e.target)}
+        />
+      );
     if (el.type === "radiator") {
       const poly = radiatorPolygon(displayPlan, el);
       if (!poly) return null;
       return (
-        <Line key={el.id} points={flat(poly)} closed fill={pal.radiator} opacity={0.7} stroke={pal.wall} strokeWidth={15} />
+        <Group key={el.id}>
+          {highlight}
+          <Line points={flat(poly)} closed fill={pal.radiator} opacity={0.7} stroke={pal.wall} strokeWidth={15} />
+          {hit}
+          {startHandle}
+          {endHandle}
+        </Group>
       );
     }
     if (el.type === "window") {
       return (
         <Group key={el.id}>
+          {highlight}
           <Line
             points={[span.start.x, span.start.y, span.end.x, span.end.y]}
             stroke={pal.window}
@@ -528,6 +867,9 @@ export function RoomCanvas({
             align="center"
             listening={false}
           />
+          {hit}
+          {startHandle}
+          {endHandle}
         </Group>
       );
     }
@@ -537,6 +879,7 @@ export function RoomCanvas({
     const trackOffset = { x: span.normal.x * 80, y: span.normal.y * 80 };
     return (
       <Group key={el.id}>
+        {highlight}
         {/* gap in the wall */}
         <Line
           points={[span.start.x, span.start.y, span.end.x, span.end.y]}
@@ -586,6 +929,9 @@ export function RoomCanvas({
           align="center"
           listening={false}
         />
+        {hit}
+        {startHandle}
+        {endHandle}
       </Group>
     );
   };
@@ -735,6 +1081,9 @@ export function RoomCanvas({
                 </Group>
               );
             })}
+            {displayPlan.architecturalElements.map(renderElement)}
+            {/* vertices render above elements so a vertex sitting on a door or
+                window span stays clickable */}
             {vertices.map((v, i) => (
               <Circle
                 key={`vertex-${i}`}
@@ -795,9 +1144,8 @@ export function RoomCanvas({
                 }}
               />
             ))}
-            {plan.architecturalElements.map(renderElement)}
-            {floorItems.map(renderFurniture)}
-            {obstacleItems.map(renderFurniture)}
+            {shownItems(floorItems).map(renderFurniture)}
+            {shownItems(obstacleItems).map(renderFurniture)}
             {snapGuides.map((g, idx) => (
               <Line
                 key={`snap-guide-${idx}`}
@@ -853,7 +1201,7 @@ export function RoomCanvas({
         </Layer>
       </Stage>
       <div className="canvas-hint">
-        Drag walls, corners, or items · Click wall lengths to edit · Double-click wall to split
+        Drag walls, corners, or items · Drag doors/windows along their wall · Click wall lengths to edit · Double-click wall to split
       </div>
       {editingWall && editLabelPos && (
         <input
@@ -899,6 +1247,160 @@ export function RoomCanvas({
         <button aria-label="Zoom out" onClick={() => setView((v) => ({ ...v, scale: Math.max(0.02, v.scale / 1.2) }))}>−</button>
         <button onClick={fit}>Fit</button>
       </div>
+      {selectedElement && (
+        <div className="selection-bar" role="toolbar" aria-label={`${selectedElement.type} controls`}>
+          <span
+            style={{
+              maxWidth: 120,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontWeight: 600,
+            }}
+          >
+            {selectedElement.type === "door"
+              ? "Door"
+              : selectedElement.type === "window"
+                ? "Window"
+                : selectedElement.type === "radiator"
+                  ? "Radiator"
+                  : "Pillar"}
+          </span>
+          {selectedElement.type !== "pillar" && (
+            <>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span className="small">Wall</span>
+                <select
+                  aria-label="Wall"
+                  value={selectedElement.wallId ?? plan.walls[0]!.wallId}
+                  onChange={(e) => {
+                    const wall = plan.walls.find((w) => w.wallId === e.target.value);
+                    onElementChange(selectedElement.id, {
+                      wallId: e.target.value,
+                      offsetMm: wall
+                        ? clampWallOffset(selectedElement.offsetMm ?? 0, selectedElement.widthMm, wallLenMm(wall))
+                        : selectedElement.offsetMm,
+                    });
+                  }}
+                >
+                  {plan.walls.map((w, i) => (
+                    <option key={w.wallId} value={w.wallId}>
+                      Wall {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span className="small">Offset</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Offset along wall in centimetres"
+                  min={0}
+                  max={Math.max(
+                    0,
+                    Math.round(
+                      (wallLenMm(plan.walls.find((w) => w.wallId === selectedElement.wallId) ?? plan.walls[0]!) -
+                        selectedElement.widthMm) /
+                        10,
+                    ),
+                  )}
+                  value={Math.round((selectedElement.offsetMm ?? 0) / 10)}
+                  onChange={(e) => {
+                    const cm = Number(e.target.value);
+                    if (!Number.isFinite(cm)) return;
+                    const wall = plan.walls.find((w) => w.wallId === selectedElement.wallId) ?? plan.walls[0]!;
+                    onElementChange(selectedElement.id, {
+                      offsetMm: Math.round(clampWallOffset(cm * 10, selectedElement.widthMm, wallLenMm(wall))),
+                    });
+                  }}
+                  style={{ width: 56 }}
+                />
+              </label>
+            </>
+          )}
+          <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <span className="small">W</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label="Width in centimetres"
+              min={10}
+              max={2500}
+              value={Math.round(selectedElement.widthMm / 10)}
+              onChange={(e) => {
+                const cm = Number(e.target.value);
+                if (!Number.isFinite(cm)) return;
+                const wall = plan.walls.find((w) => w.wallId === selectedElement.wallId);
+                const maxCm =
+                  selectedElement.type === "pillar" ? 2500 : Math.min(2500, Math.round(wallLenMm(wall ?? plan.walls[0]!) / 10));
+                onElementChange(selectedElement.id, {
+                  widthMm: Math.min(maxCm, Math.max(10, Math.round(cm))) * 10,
+                });
+              }}
+              style={{ width: 56 }}
+            />
+          </label>
+          {selectedElement.type === "door" && (
+            <>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span className="small">Type</span>
+                <select
+                  aria-label="Door type"
+                  value={selectedElement.doorType ?? "hinged"}
+                  onChange={(e) => {
+                    const doorType = e.target.value as NonNullable<ArchitecturalElement["doorType"]>;
+                    onElementChange(selectedElement.id, {
+                      doorType,
+                      // Schema requires swing + hinge on hinged doors.
+                      ...(doorType === "hinged"
+                        ? {
+                            swingDirection: selectedElement.swingDirection ?? "inward",
+                            hingeSide: selectedElement.hingeSide ?? "left",
+                          }
+                        : {}),
+                    });
+                  }}
+                >
+                  <option value="hinged">Hinged</option>
+                  <option value="sliding">Sliding</option>
+                  <option value="opening">Opening</option>
+                </select>
+              </label>
+              {selectedElement.doorType !== "opening" && (
+                <>
+                  <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <span className="small">Swing</span>
+                    <select
+                      aria-label="Door swing"
+                      value={selectedElement.swingDirection ?? "inward"}
+                      onChange={(e) =>
+                        onElementChange(selectedElement.id, { swingDirection: e.target.value as "inward" | "outward" })
+                      }
+                    >
+                      <option value="inward">Inward</option>
+                      <option value="outward">Outward</option>
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <span className="small">Hinge</span>
+                    <select
+                      aria-label="Door hinge side"
+                      value={selectedElement.hingeSide ?? "left"}
+                      onChange={(e) =>
+                        onElementChange(selectedElement.id, { hingeSide: e.target.value as "left" | "right" })
+                      }
+                    >
+                      <option value="left">Left</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </label>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

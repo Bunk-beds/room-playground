@@ -82,7 +82,9 @@ button:hover {
   button { min-width: 44px; }
 }
 
-.selection-bar button {
+.selection-bar button,
+.selection-bar input,
+.selection-bar select {
   min-height: 44px;
 }
 
