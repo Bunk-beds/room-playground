@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
 import Konva from "konva";
-import { DESIGN_DEFAULTS, type PlacedFurniture, type RoomPlan, type RoomWall } from "@/types/room";
+import { type PlacedFurniture, type RoomPlan, type RoomWall } from "@/types/room";
 import { nearestObstacleGap, nearestWallGap } from "@/engine/measure";
 import {
   doorSwingPolygon,
@@ -146,7 +146,12 @@ export function RoomCanvas({
   const wallDragRef = useRef<{ basePlan: RoomPlan; wallId: string; startMm: Pt; dx: number; dy: number } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
-  const design = plan.design ?? DESIGN_DEFAULTS;
+  // Without a design key, keep the theme's schematic look; user colors win when present.
+  const design = plan.design;
+  const floorFill = design?.floorColor ?? pal.roomFill;
+  const wallStroke = design?.wallColor ?? pal.wall;
+  const windowStroke = design?.windowFrame ?? pal.window;
+  const doorStroke = design?.doorColor ?? pal.wall;
   const displayPlan = useMemo(() => (liveWalls ? { ...plan, walls: liveWalls } : plan), [plan, liveWalls]);
 
   const bounds = useMemo(() => {
@@ -516,7 +521,7 @@ export function RoomCanvas({
         <Group key={el.id}>
           <Line
             points={[span.start.x, span.start.y, span.end.x, span.end.y]}
-            stroke={design.windowFrame}
+            stroke={windowStroke}
             strokeWidth={90}
             lineCap="butt"
           />
@@ -541,7 +546,7 @@ export function RoomCanvas({
         {/* gap in the wall */}
         <Line
           points={[span.start.x, span.start.y, span.end.x, span.end.y]}
-          stroke={design.floorColor}
+          stroke={floorFill}
           strokeWidth={110}
           lineCap="butt"
         />
@@ -565,14 +570,14 @@ export function RoomCanvas({
               span.end.x + trackOffset.x,
               span.end.y + trackOffset.y,
             ]}
-            stroke={design.doorColor}
+            stroke={doorStroke}
             strokeWidth={40}
             lineCap="round"
           />
         ) : el.doorType === "opening" ? null : (
           <Line
             points={[hinge.x, hinge.y, span.end.x, span.end.y]}
-            stroke={design.doorColor}
+            stroke={doorStroke}
             strokeWidth={40}
             lineCap="round"
           />
@@ -608,7 +613,7 @@ export function RoomCanvas({
       >
         <Layer>
           <Group scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}>
-            <Line points={roomPoints} closed fill={design.floorColor} stroke="transparent" />
+            <Line points={roomPoints} closed fill={floorFill} stroke="transparent" />
             {showGrid && (
               <Group listening={false}>
                 {Array.from({ length: Math.floor((bounds.maxX - bounds.minX) / 500) + 1 }, (_, i) => bounds.minX + i * 500).map(
@@ -652,7 +657,7 @@ export function RoomCanvas({
               <Line
                 key={w.wallId}
                 points={[w.startMm.x, w.startMm.y, w.endMm.x, w.endMm.y]}
-                stroke={hoverWallId === w.wallId ? pal.select : design.wallColor}
+                stroke={hoverWallId === w.wallId ? pal.select : wallStroke}
                 strokeWidth={100}
                 hitStrokeWidth={180}
                 lineCap="butt"

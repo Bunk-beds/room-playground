@@ -4,7 +4,7 @@
 > New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
 > Design decisions below are locked unless the user changes them — don't re-litigate.
 
-**Last updated:** 2026-12-24 · **main:** `ce4dfc9` · **origin:** 2 merges behind (push pending)
+**Last updated:** 2026-12-24 · **main:** `ae27d48` · **origin:** behind (push after task-8 merge)
 
 ---
 
@@ -26,9 +26,8 @@
 
 ## Approved, awaiting merge (in this order)
 
-1. **task-10** `design-dark-defaults` @ `404b8d4` — theme-palette fallback when `plan.design` absent (2D). Reviewed, approved.
-2. **task-8** `design-3d` @ `1392284` — 3D materials + window styles + `designTextures.ts`. Reviewed, approved. **Follow-ups filed** (see Backlog #1).
-3. Push `main` to origin after both merges (origin is behind).
+1. **task-8** `design-3d` @ `1392284` — 3D materials + window styles + `designTextures.ts`. Reviewed, approved. **Follow-ups filed** (see Backlog #1).
+2. Push `main` to origin after both merges (origin is behind).
 
 ## Backlog (priority order)
 
