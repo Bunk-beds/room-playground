@@ -5,8 +5,11 @@ import {
   detectCollisions,
   furnitureCorners,
   minGapMm,
+  pointInPolygon,
   pointInRoom,
+  polygonsOverlap,
   roomCentroid,
+  segmentIntersectsPolygon,
   type Pt,
 } from "./geometry";
 
@@ -61,7 +64,7 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
     if (!clear) continue;
     const zoneOutside = !clear.every((p) => pointInRoom(plan, p));
     const zoneBlocked = obstaclePolys.some(
-      (o) => o.item.instanceId !== item.instanceId && overlapsSimple(clear, o.poly),
+      (o) => o.item.instanceId !== item.instanceId && polygonsOverlap(clear, o.poly),
     );
     if (zoneOutside || zoneBlocked) {
       ergonomics -= 3;
@@ -151,7 +154,7 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
     const bedCenter = { x: beds[0]!.xMm, y: beds[0]!.yMm };
     // the bed itself must not block its own sightline check
     const blocked = obstaclePolys.some(
-      (o) => o.item.instanceId !== beds[0]!.instanceId && segmentBlocks(plan, corner, bedCenter, o.poly),
+      (o) => o.item.instanceId !== beds[0]!.instanceId && segmentIntersectsPolygon(corner, bedCenter, o.poly),
     );
     if (!blocked) {
       formSchool -= 4;
@@ -169,22 +172,6 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
 }
 
 // --- helpers ---------------------------------------------------------------
-
-function overlapsSimple(a: Pt[], b: Pt[]): boolean {
-  // local SAT to avoid circular import churn; same strict test as geometry
-  for (const poly of [a, b]) {
-    for (let i = 0; i < poly.length; i++) {
-      const p1 = poly[i]!;
-      const p2 = poly[(i + 1) % poly.length]!;
-      const axis = { x: -(p2.y - p1.y), y: p2.x - p1.x };
-      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
-      for (const p of a) { const v = p.x * axis.x + p.y * axis.y; minA = Math.min(minA, v); maxA = Math.max(maxA, v); }
-      for (const p of b) { const v = p.x * axis.x + p.y * axis.y; minB = Math.min(minB, v); maxB = Math.max(maxB, v); }
-      if (maxA <= minB || maxB <= minA) return false;
-    }
-  }
-  return true;
-}
 
 function dist(a: Pt, b: Pt): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
@@ -222,7 +209,7 @@ function alignedWithDoorway(plan: RoomPlan, door: { wallId?: string; offsetMm?: 
 
 function frontEdgeMidpoint(item: PlacedFurniture): Pt {
   const corners = furnitureCorners(item);
-  // front edge = the edge whose midpoint is farthest along frontDirection
+  // front edge = the edge whose midpoint is farthest along the item's front direction
   const front = { x: Math.sin((item.rotationDeg * Math.PI) / 180) * -1, y: Math.cos((item.rotationDeg * Math.PI) / 180) };
   let best = corners[0]!;
   let bestScore = -Infinity;
@@ -299,34 +286,6 @@ function concaveCorners(plan: RoomPlan): Pt[] {
   return out;
 }
 
-function segmentBlocks(plan: RoomPlan, from: Pt, to: Pt, poly: Pt[]): boolean {
-  return segmentHitsPolygon(from, to, poly);
-}
-
-function segmentHitsPolygon(from: Pt, to: Pt, poly: Pt[]): boolean {
-  const inside = (p: Pt) => {
-    let cnt = 0;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i]!;
-      const b = poly[(i + 1) % poly.length]!;
-      if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) cnt++;
-    }
-    return cnt % 2 === 1;
-  };
-  if (inside(from) || inside(to)) return true;
-  const cross = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  for (let i = 0; i < poly.length; i++) {
-    const p = poly[i]!;
-    const q = poly[(i + 1) % poly.length]!;
-    const d1 = cross(from, to, p);
-    const d2 = cross(from, to, q);
-    const d3 = cross(p, q, from);
-    const d4 = cross(p, q, to);
-    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
-  }
-  return false;
-}
-
 /** Minimum clearance on the two local ±x sides of a bed. */
 export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): { leftMm: number; rightMm: number; minSideMm: number } {
   const rot = (bed.rotationDeg * Math.PI) / 180;
@@ -349,7 +308,7 @@ export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): { leftMm:
     // walk outward along the side normal in 25 mm steps until hitting wall/obstacle
     for (let step = 0; step < 60; step++) {
       const p = { x: base.x + probe.dir.x * step * 25, y: base.y + probe.dir.y * step * 25 };
-      if (!pointInRoom(plan, p) || obstaclePolys.some((poly) => pointInPolygonLocal(p, poly))) {
+      if (!pointInRoom(plan, p) || obstaclePolys.some((poly) => pointInPolygon(p, poly))) {
         min = step * 25;
         break;
       }
@@ -358,14 +317,4 @@ export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): { leftMm:
     result.minSideMm = Math.min(result.minSideMm, result[probe.label]);
   }
   return result;
-}
-
-function pointInPolygonLocal(p: Pt, poly: Pt[]): boolean {
-  let cnt = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]!;
-    const b = poly[(i + 1) % poly.length]!;
-    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) cnt++;
-  }
-  return cnt % 2 === 1;
 }
