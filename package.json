@@ -16,7 +16,6 @@
     "api:dev": "tsx api/server.ts"
   },
   "dependencies": {
-    "@flatten-js/core": "^1.3.7",
     "konva": "^9.3.16",
     "lz-string": "^1.5.0",
     "react": "^18.3.1",

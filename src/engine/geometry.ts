@@ -1,4 +1,3 @@
-import { Point, Polygon } from "@flatten-js/core";
 import type {
   ArchitecturalElement,
   PlacedFurniture,
@@ -20,11 +19,6 @@ export function rotatePoint(p: Pt, deg: number): Pt {
   const c = Math.cos(rad(deg));
   const s = Math.sin(rad(deg));
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
-}
-
-/** Semantic front direction: local +y rotated by the item's rotation. */
-export function frontDirection(rotationDeg: number): Pt {
-  return rotatePoint({ x: 0, y: 1 }, rotationDeg);
 }
 
 function rectCorners(cx: number, cy: number, w: number, d: number, rot: number, y0 = -d / 2, y1 = d / 2): Pt[] {
@@ -59,16 +53,28 @@ export function clearanceCorners(item: PlacedFurniture): Pt[] | null {
   );
 }
 
-export function roomPolygon(plan: RoomPlan): Polygon {
-  return new Polygon(plan.walls.map((w) => new Point(w.startMm.x, w.startMm.y)));
+function roomPts(plan: RoomPlan): Pt[] {
+  return plan.walls.map((w) => ({ x: w.startMm.x, y: w.startMm.y }));
 }
 
 export function pointInRoom(plan: RoomPlan, pt: Pt): boolean {
-  return roomPolygon(plan).contains(new Point(pt.x, pt.y));
+  return pointInPolygon(pt, roomPts(plan));
 }
 
+/** Ray-cast point-in-polygon test; points on an edge count as inside. */
 export function pointInPolygon(pt: Pt, poly: Pt[]): boolean {
-  return new Polygon(poly.map((p) => new Point(p.x, p.y))).contains(new Point(pt.x, pt.y));
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (Math.abs((b.x - a.x) * (pt.y - a.y) - (b.y - a.y) * (pt.x - a.x)) < 1e-9 &&
+        pt.x >= Math.min(a.x, b.x) - 1e-9 && pt.x <= Math.max(a.x, b.x) + 1e-9 &&
+        pt.y >= Math.min(a.y, b.y) - 1e-9 && pt.y <= Math.max(a.y, b.y) + 1e-9) return true;
+    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 function wallLen(w: RoomWall): number {
@@ -193,8 +199,7 @@ function interiorNormal(plan: RoomPlan, w: RoomWall): Pt {
   const u = wallUnit(w);
   const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
   const n1 = { x: -u.y, y: u.x };
-  const poly = roomPolygon(plan);
-  return poly.contains(new Point(mid.x + n1.x * 50, mid.y + n1.y * 50)) ? n1 : { x: u.y, y: -u.x };
+  return pointInPolygon({ x: mid.x + n1.x * 50, y: mid.y + n1.y * 50 }, roomPts(plan)) ? n1 : { x: u.y, y: -u.x };
 }
 
 export function roomCentroid(plan: RoomPlan): Pt {
