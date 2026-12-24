@@ -118,6 +118,7 @@ export const PlacedFurnitureSchema = z.object({
   yMm: z.number(), // center Y
   widthMm: DimensionMmSchema,
   depthMm: DimensionMmSchema,
+  heightMm: DimensionMmSchema.optional(),
   rotationDeg: z.number().min(0).max(359),
   frontClearanceMm: z.number().int().min(0).max(2000),
 });

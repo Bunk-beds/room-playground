@@ -22,6 +22,7 @@ import { BoardsModal } from "@/components/BoardsModal";
 import { CatalogSidebar } from "@/components/CatalogSidebar";
 import { CustomFurnitureModal, type CustomFurnitureDraft } from "@/components/CustomFurnitureModal";
 import { RoomCanvas } from "@/components/RoomCanvas";
+import { RoomIsoView } from "@/components/RoomIsoView";
 import { RoomContextPanel } from "@/components/RoomContextPanel";
 import { ElementsPanel } from "@/components/ElementsPanel";
 import { SelectionBar } from "@/components/SelectionBar";
@@ -74,6 +75,7 @@ export default function App() {
   }, [plan]);
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromStorage());
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [showGrid, setShowGrid] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
   const pushToast = useCallback((msg: string) => {
@@ -125,6 +127,7 @@ export default function App() {
         yMm: Math.round(c.y),
         widthMm: item.widthMm,
         depthMm: item.depthMm,
+        heightMm: item.heightMm ?? undefined,
         rotationDeg: 0,
         frontClearanceMm: item.defaultFrontClearanceMm,
       });
@@ -279,6 +282,13 @@ export default function App() {
         <span className="spacer" />
         <span className="nav-stats" aria-label="Room stats">{statsText}</span>
         {selected && <span className="small">Selected: {selected.label}</span>}
+        <button
+          onClick={() => setViewMode((m) => (m === "2d" ? "3d" : "2d"))}
+          aria-pressed={viewMode === "3d"}
+          aria-label="Toggle 3D perspective view"
+        >
+          {viewMode === "2d" ? "3D View" : "2D Plan"}
+        </button>
         <button onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))} aria-label="Toggle colour theme">
           {theme === "light" ? "Dark" : "Light"}
         </button>
@@ -313,21 +323,25 @@ export default function App() {
         <button className="add-fab" onClick={() => setCatalogOpen(true)}>
           + Add furniture
         </button>
-        <RoomCanvas
-          plan={plan}
-          selectedId={selectedId}
-          collisionIds={collisionIds}
-          showClearances={showClearances}
-          snapEnabled={snapEnabled}
-          showGrid={showGrid}
-          dark={theme === "dark"}
-          onSelect={actions.select}
-          onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
-          onWallsChange={actions.setWalls}
-          onStageReady={(stage) => {
-            stageRef.current = stage;
-          }}
-        />
+        {viewMode === "2d" ? (
+          <RoomCanvas
+            plan={plan}
+            selectedId={selectedId}
+            collisionIds={collisionIds}
+            showClearances={showClearances}
+            snapEnabled={snapEnabled}
+            showGrid={showGrid}
+            dark={theme === "dark"}
+            onSelect={actions.select}
+            onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+            onWallsChange={actions.setWalls}
+            onStageReady={(stage) => {
+              stageRef.current = stage;
+            }}
+          />
+        ) : (
+          <RoomIsoView plan={plan} selectedId={selectedId} dark={theme === "dark"} onSelect={actions.select} />
+        )}
         {selected && (
           <SelectionBar
             item={selected}
