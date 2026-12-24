@@ -185,59 +185,59 @@ function angleTo(from: Pt, to: Pt): number {
   return (Math.atan2(dy, dx) * 180) / Math.PI - 90;
 }
 
-function doorCenterMm(plan: RoomPlan, door: { wallId?: string; offsetMm?: number; widthMm: number }): Pt {
+function doorWallPoint(
+  plan: RoomPlan,
+  door: { wallId?: string; offsetMm?: number; widthMm: number },
+): { u: Pt; len: number; mid: Pt } | null {
   const wall = plan.walls.find((w) => w.wallId === door.wallId);
-  if (!wall) return roomCentroid(plan);
+  if (!wall) return null;
   const len = Math.hypot(wall.endMm.x - wall.startMm.x, wall.endMm.y - wall.startMm.y) || 1;
   const u = { x: (wall.endMm.x - wall.startMm.x) / len, y: (wall.endMm.y - wall.startMm.y) / len };
   const off = (door.offsetMm ?? 0) + door.widthMm / 2;
-  return { x: wall.startMm.x + u.x * off, y: wall.startMm.y + u.y * off };
+  return { u, len, mid: { x: wall.startMm.x + u.x * off, y: wall.startMm.y + u.y * off } };
+}
+
+function doorCenterMm(plan: RoomPlan, door: { wallId?: string; offsetMm?: number; widthMm: number }): Pt {
+  return doorWallPoint(plan, door)?.mid ?? roomCentroid(plan);
 }
 
 function alignedWithDoorway(plan: RoomPlan, door: { wallId?: string; offsetMm?: number; widthMm: number }, center: Pt): boolean {
-  const wall = plan.walls.find((w) => w.wallId === door.wallId);
-  if (!wall) return false;
-  const len = Math.hypot(wall.endMm.x - wall.startMm.x, wall.endMm.y - wall.startMm.y) || 1;
-  const u = { x: (wall.endMm.x - wall.startMm.x) / len, y: (wall.endMm.y - wall.startMm.y) / len };
+  const d = doorWallPoint(plan, door);
+  if (!d) return false;
+  const { u, len, mid: doorMid } = d;
   const n = { x: -u.y, y: u.x };
-  const off = (door.offsetMm ?? 0) + door.widthMm / 2;
-  const doorMid = { x: wall.startMm.x + u.x * off, y: wall.startMm.y + u.y * off };
   // corridor: within half door width along the wall axis, and on one side only
   const alongDist = Math.abs((center.x - doorMid.x) * u.x + (center.y - doorMid.y) * u.y);
   const sideDist = Math.abs((center.x - doorMid.x) * n.x + (center.y - doorMid.y) * n.y);
   return alongDist < door.widthMm / 2 && sideDist > 0 && sideDist < len;
 }
 
-function frontEdgeMidpoint(item: PlacedFurniture): Pt {
+// Edge midpoint farthest along `dir` from the item centre.
+function farthestEdgeMidpoint(item: PlacedFurniture, dir: Pt): Pt {
   const corners = furnitureCorners(item);
-  // front edge = the edge whose midpoint is farthest along the item's front direction
-  const front = { x: Math.sin((item.rotationDeg * Math.PI) / 180) * -1, y: Math.cos((item.rotationDeg * Math.PI) / 180) };
   let best = corners[0]!;
   let bestScore = -Infinity;
   for (let i = 0; i < corners.length; i++) {
     const a = corners[i]!;
     const b = corners[(i + 1) % corners.length]!;
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const score = (mid.x - item.xMm) * front.x + (mid.y - item.yMm) * front.y;
+    const score = (mid.x - item.xMm) * dir.x + (mid.y - item.yMm) * dir.y;
     if (score > bestScore) { bestScore = score; best = mid; }
   }
   return best;
 }
 
+function frontEdgeMidpoint(item: PlacedFurniture): Pt {
+  // front edge = the edge whose midpoint is farthest along the item's front direction
+  const rot = (item.rotationDeg * Math.PI) / 180;
+  return farthestEdgeMidpoint(item, { x: Math.sin(rot) * -1, y: Math.cos(rot) });
+}
+
 function headboardBacking(plan: RoomPlan, bed: PlacedFurniture): "solid" | "floating" | "window" | "unknown" {
-  // headboard is the edge opposite the semantic front
-  const corners = furnitureCorners(bed);
+  // headboard is the edge opposite the semantic front (local -y direction)
   const rot = (bed.rotationDeg * Math.PI) / 180;
-  const back = { x: Math.sin(rot), y: -Math.cos(rot) }; // local -y direction
-  let bestMid = corners[0]!;
-  let bestScore = -Infinity;
-  for (let i = 0; i < corners.length; i++) {
-    const a = corners[i]!;
-    const b = corners[(i + 1) % corners.length]!;
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const score = (mid.x - bed.xMm) * back.x + (mid.y - bed.yMm) * back.y;
-    if (score > bestScore) { bestScore = score; bestMid = mid; }
-  }
+  const bestMid = farthestEdgeMidpoint(bed, { x: Math.sin(rot), y: -Math.cos(rot) });
+  const corners = furnitureCorners(bed);
   // The headboard edge must sit close to a wall; "floating" means no wall near it.
   let nearest: { wall: RoomWall; perp: number } | null = null;
   for (const w of plan.walls) {
