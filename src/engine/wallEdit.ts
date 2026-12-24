@@ -136,6 +136,17 @@ export function addVertexAt(plan: RoomPlan, wallId: string, point: Pt): RoomWall
   return [...plan.walls.slice(0, idx), first, second, ...plan.walls.slice(idx + 1)];
 }
 
+/** Snap each wall's end onto the next wall's start so a loop saved broken
+ *  (e.g. by the pre-orthogonal-resize build, which moved only endMm) loads as
+ *  a closed polygon. The starts are the corners the user dragged, so they are
+ *  never moved; closed loops pass through unchanged. */
+export function closeWallLoop(walls: RoomWall[]): RoomWall[] {
+  return walls.map((w, i) => {
+    const next = walls[(i + 1) % walls.length]!;
+    return near(w.endMm, next.startMm) ? w : { ...w, endMm: { ...next.startMm } };
+  });
+}
+
 /** Remove a shared vertex by merging the two walls that meet there into one.
  *  Returns null when fewer than 3 walls remain or the point is not a shared vertex. */
 export function removeVertexAt(plan: RoomPlan, vertex: Pt): RoomWall[] | null {

@@ -3,6 +3,7 @@ import { createRectangleRoom } from "@/engine/roomPresets";
 import type { RoomPlan } from "@/types/room";
 import {
   addVertexAt,
+  closeWallLoop,
   moveVertex,
   moveWall,
   removeVertexAt,
@@ -211,5 +212,20 @@ describe("moveWall", () => {
     expect(walls[0]!.endMm).toEqual({ x: 4000, y: -500 });
     expect(wallLengthMm(walls[1]!)).toBe(3500);
     expectClosedChain({ ...plan, walls });
+  });
+});
+
+describe("closeWallLoop", () => {
+  it("leaves closed loops untouched", () => {
+    expect(closeWallLoop(rectangle().walls)).toEqual(rectangle().walls);
+  });
+
+  it("snaps dangling wall ends onto the next start without moving starts", () => {
+    const plan = rectangle();
+    // legacy pre-fix state: a length edit moved only the right wall's end
+    const broken = plan.walls.map((w, i) => (i === 1 ? { ...w, endMm: { x: w.endMm.x, y: w.endMm.y + 1100 } } : w));
+    const fixed = closeWallLoop(broken);
+    expect(fixed.map((w) => w.startMm)).toEqual(broken.map((w) => w.startMm));
+    expectClosedChain({ ...plan, walls: fixed });
   });
 });

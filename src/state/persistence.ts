@@ -1,4 +1,5 @@
 import LZString from "lz-string";
+import { closeWallLoop } from "@/engine/wallEdit";
 import {
   MAX_DECOMPRESSED_HASH_BYTES,
   RoomPlanSchema,
@@ -41,7 +42,7 @@ export function parsePlanJson(json: string): { plan?: RoomPlan; error?: string }
   if (!parsed.success) {
     return { error: `Plan failed validation: ${parsed.error.issues[0]?.message ?? "invalid"}` };
   }
-  return { plan: parsed.data };
+  return { plan: { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } };
 }
 
 export function saveDraftToLocalStorage(plan: RoomPlan): { ok: boolean; quotaExceeded?: boolean } {
@@ -60,7 +61,7 @@ export function loadDraftFromLocalStorage(): RoomPlan | null {
     if (!raw) return null;
     const parsed = RoomPlanSchema.safeParse(JSON.parse(raw));
     // schemaVersion migration hook: future versions transform here before validating
-    return parsed.success ? parsed.data : null;
+    return parsed.success ? { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } : null;
   } catch {
     return null;
   }
@@ -87,12 +88,14 @@ function readBoards(): StoredBoard[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (b): b is StoredBoard =>
-        typeof b === "object" && b !== null && typeof (b as StoredBoard).id === "string" &&
-        typeof (b as StoredBoard).name === "string" && typeof (b as StoredBoard).updatedAt === "number" &&
-        RoomPlanSchema.safeParse((b as StoredBoard).plan).success,
-    );
+    return parsed
+      .filter(
+        (b): b is StoredBoard =>
+          typeof b === "object" && b !== null && typeof (b as StoredBoard).id === "string" &&
+          typeof (b as StoredBoard).name === "string" && typeof (b as StoredBoard).updatedAt === "number" &&
+          RoomPlanSchema.safeParse((b as StoredBoard).plan).success,
+      )
+      .map((b) => ({ ...b, plan: { ...b.plan, walls: closeWallLoop(b.plan.walls) } }));
   } catch {
     return [];
   }
