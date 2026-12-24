@@ -358,7 +358,6 @@ export default function App() {
             item={selected}
             units={plan.unitsDisplay}
             onRotate={(delta) => actions.rotateFurniture(selected.instanceId, delta)}
-            onResize={(widthMm, depthMm) => actions.updateFurniture(selected.instanceId, { widthMm, depthMm }, true)}
             onDuplicate={() => {
               const copy: PlacedFurniture = {
                 ...selected,
