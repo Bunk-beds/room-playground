@@ -145,6 +145,8 @@ export const DesignSchema = z.object({
   windowGlass: z.enum(["clear", "tinted", "frosted"]).default("clear"),
   windowMullions: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(1),
   doorColor: HexColorSchema.default("#f5f1e8"),
+  // Explicit accent-wall colour (no derived tones — the user picks it).
+  accentColor: HexColorSchema.default("#9fb3c8"),
 });
 export type Design = z.infer<typeof DesignSchema>;
 // Canonical defaults for a plan whose `design` key is entirely absent.
@@ -163,6 +165,10 @@ export const DESIGN_PRESETS = {
   ] as const,
   windowFrameColors: ["#3d3a33", "#f5f1e8", "#8a6f4d", "#5b8db8"] as const,
   doorColors: ["#f5f1e8", "#e8e0d0", "#c8b08f", "#8a6f4d"] as const,
+  accentColors: [
+    "#9fb3c8", "#8d9db6", "#a3b5aa", "#b8c4b1",
+    "#b98f85", "#c8a9a2", "#c9bda9", "#7d6a52",
+  ] as const,
 } as const;
 
 export const RoomPlanSchema = z

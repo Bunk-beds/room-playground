@@ -13,6 +13,7 @@ const SPEC_DEFAULTS = {
   windowGlass: "clear",
   windowMullions: 1,
   doorColor: "#f5f1e8",
+  accentColor: "#9fb3c8",
 };
 
 describe("design schema backward compatibility", () => {
@@ -43,6 +44,7 @@ describe("design schema backward compatibility", () => {
       windowGlass: "tinted",
       windowMullions: 2,
       doorColor: "#c8b08f",
+      accentColor: "#b98f85",
     };
     const plan = { ...createRectangleRoom(), design };
     const { hash } = encodePlanToHash(plan);
@@ -59,12 +61,14 @@ describe("DESIGN_PRESETS", () => {
       ...DESIGN_PRESETS.floorColors,
       ...DESIGN_PRESETS.windowFrameColors,
       ...DESIGN_PRESETS.doorColors,
+      ...DESIGN_PRESETS.accentColors,
     ];
     expect(all.every((hex) => /^#[0-9a-f]{6}$/i.test(hex))).toBe(true);
     expect(DESIGN_PRESETS.wallColors).toHaveLength(12);
     expect(DESIGN_PRESETS.floorColors).toHaveLength(8);
     expect(DESIGN_PRESETS.windowFrameColors).toHaveLength(4);
     expect(DESIGN_PRESETS.doorColors).toHaveLength(4);
+    expect(DESIGN_PRESETS.accentColors).toHaveLength(8);
     expect(DESIGN_PRESETS.windowFrameColors).toEqual(["#3d3a33", "#f5f1e8", "#8a6f4d", "#5b8db8"]);
   });
 });
