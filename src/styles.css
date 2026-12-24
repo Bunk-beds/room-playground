@@ -648,3 +648,47 @@ button:active {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
   animation: rp-toast 0.18s ease-out;
 }
+
+/* --- Catalog thumbnails & floating selection bar --- */
+.catalog-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-thumb {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  opacity: 0.75;
+}
+
+.catalog-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.selection-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 140px);
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+}

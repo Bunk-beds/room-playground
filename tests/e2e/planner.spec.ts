@@ -15,10 +15,10 @@ test.describe("core planning flow", () => {
     await page.getByRole("button", { name: "Close catalog" }).click();
 
     // rotate via toolbar
-    await page.getByRole("button", { name: "Rotate" }).click();
+    await page.getByRole("button", { name: "Rotate" }).first().click();
 
     // delete via toolbar
-    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete" }).first().click();
     await expect(page.getByText("Selected:")).toHaveCount(0);
   });
 
@@ -105,13 +105,13 @@ test.describe("CUJ 1: reshape the room", () => {
     await page.waitForTimeout(150); // refit after geometry change
 
     // 2. double-click the middle of the right wall to split it (add a vertex)
-    const midRight = await mmToScreen(page, 4000, 1500);
+    const midRight = await mmToScreen(page, 5000, 1500);
     await page.mouse.dblclick(midRight.x, midRight.y);
     await page.waitForFunction(() => window.__rpPlan!.walls.length === 5);
     await page.waitForTimeout(150);
 
     // 3. click the new vertex, then merge it away with the toolbar button
-    const vertex = await mmToScreen(page, 4000, 1500);
+    const vertex = await mmToScreen(page, 5000, 1500);
     await page.mouse.click(vertex.x, vertex.y);
     const removeBtn = page.getByRole("button", { name: "Remove vertex" });
     await expect(removeBtn).toBeVisible();

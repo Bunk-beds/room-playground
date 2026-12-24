@@ -23,6 +23,8 @@ import { CatalogSidebar } from "@/components/CatalogSidebar";
 import { CustomFurnitureModal, type CustomFurnitureDraft } from "@/components/CustomFurnitureModal";
 import { RoomCanvas } from "@/components/RoomCanvas";
 import { RoomContextPanel } from "@/components/RoomContextPanel";
+import { ElementsPanel } from "@/components/ElementsPanel";
+import { SelectionBar } from "@/components/SelectionBar";
 import { FengShuiPanel } from "@/components/FengShuiPanel";
 import { ShareExportModal } from "@/components/ShareExportModal";
 
@@ -332,6 +334,30 @@ export default function App() {
             stageRef.current = stage;
           }}
         />
+        {selected && (
+          <SelectionBar
+            item={selected}
+            units={plan.unitsDisplay}
+            onRotate={(delta) => actions.rotateFurniture(selected.instanceId, delta)}
+            onResize={(widthMm, depthMm) => actions.updateFurniture(selected.instanceId, { widthMm, depthMm }, true)}
+            onDuplicate={() => {
+              const copy: PlacedFurniture = {
+                ...selected,
+                instanceId: nextInstanceId(),
+                xMm: selected.xMm + 150,
+                yMm: selected.yMm + 150,
+              };
+              actions.addFurniture(copy);
+              actions.select(copy.instanceId);
+              pushToast(`Duplicated ${selected.label}`);
+            }}
+            onDelete={() => {
+              const label = selected.label;
+              actions.removeFurniture(selected.instanceId);
+              pushToast(`Removed ${label}`);
+            }}
+          />
+        )}
         {plan.furniture.length === 0 && (
           <div className="empty-hint">
             Your room is empty — press <b>+ Add furniture</b> to place something.
@@ -356,6 +382,12 @@ export default function App() {
           onPreset={applyPreset}
           onContext={actions.setContext}
           onUnits={actions.setUnitsDisplay}
+        />
+        <ElementsPanel
+          plan={plan}
+          onAddElement={actions.addElement}
+          onUpdateElement={actions.updateElement}
+          onRemoveElement={actions.removeElement}
         />
         <FengShuiPanel plan={plan} deterministic={deterministic} onSelectItem={actions.select} />
       </div>

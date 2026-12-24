@@ -1,5 +1,5 @@
 import { useCallback, useReducer } from "react";
-import type { PlacedFurniture, RoomContext, RoomPlan, RoomWall } from "@/types/room";
+import type { ArchitecturalElement, PlacedFurniture, RoomContext, RoomPlan, RoomWall } from "@/types/room";
 
 const HISTORY_LIMIT = 50;
 
@@ -98,14 +98,14 @@ export function useRoomStore(initialPlan: RoomPlan) {
     });
   }, []);
 
-  const rotateFurniture = useCallback((id: string) => {
+  const rotateFurniture = useCallback((id: string, deltaDeg = 90) => {
     dispatch({
       type: "PATCH",
       history: true,
       patch: (plan) => ({
         ...plan,
         furniture: plan.furniture.map((f) =>
-          f.instanceId === id ? { ...f, rotationDeg: (f.rotationDeg + 90) % 360 } : f,
+          f.instanceId === id ? { ...f, rotationDeg: ((f.rotationDeg + deltaDeg) % 360 + 360) % 360 } : f,
         ),
       }),
     });
@@ -138,6 +138,36 @@ export function useRoomStore(initialPlan: RoomPlan) {
     });
   }, []);
 
+  const addElement = useCallback((el: ArchitecturalElement) => {
+    dispatch({
+      type: "PATCH",
+      history: true,
+      patch: (plan) => ({ ...plan, architecturalElements: [...plan.architecturalElements, el] }),
+    });
+  }, []);
+
+  const updateElement = useCallback((id: string, patch: Partial<ArchitecturalElement>) => {
+    dispatch({
+      type: "PATCH",
+      history: true,
+      patch: (plan) => ({
+        ...plan,
+        architecturalElements: plan.architecturalElements.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      }),
+    });
+  }, []);
+
+  const removeElement = useCallback((id: string) => {
+    dispatch({
+      type: "PATCH",
+      history: true,
+      patch: (plan) => ({
+        ...plan,
+        architecturalElements: plan.architecturalElements.filter((e) => e.id !== id),
+      }),
+    });
+  }, []);
+
   const setUnitsDisplay = useCallback((unitsDisplay: RoomPlan["unitsDisplay"]) => {
     dispatch({
       type: "PATCH",
@@ -161,6 +191,9 @@ export function useRoomStore(initialPlan: RoomPlan) {
       setContext,
       setUnitsDisplay,
       setWalls,
+      addElement,
+      updateElement,
+      removeElement,
     },
   };
 }

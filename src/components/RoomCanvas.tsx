@@ -12,8 +12,10 @@ import {
   wallSpan,
   type Pt,
 } from "@/engine/geometry";
-import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength } from "@/engine/wallEdit";
+import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho } from "@/engine/wallEdit";
+import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
 import { displayToMm, formatDimension } from "@/engine/units";
+import { FurnitureShape } from "./FurnitureArt";
 
 const PALETTES = {
   light: {
@@ -137,6 +139,7 @@ export function RoomCanvas({
   const [selectedVertex, setSelectedVertex] = useState<Pt | null>(null);
   const [liveWalls, setLiveWalls] = useState<RoomWall[] | null>(null);
   const [liveItemPos, setLiveItemPos] = useState<{ id: string; xMm: number; yMm: number } | null>(null);
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const [hoverWallId, setHoverWallId] = useState<string | null>(null);
   const [hoverVertexIdx, setHoverVertexIdx] = useState<number | null>(null);
   const vertexDragRef = useRef<{ basePlan: RoomPlan; from: Pt } | null>(null);
@@ -390,14 +393,18 @@ export function RoomCanvas({
           if (c) c.style.cursor = "grabbing";
         }}
         onDragMove={(e) => {
-          setLiveItemPos({ id: item.instanceId, xMm: e.target.x(), yMm: e.target.y() });
+          const snapped = snapFurniturePosition(displayPlan, item, e.target.x(), e.target.y(), { snapEnabled });
+          setSnapGuides(snapped.guides);
+          setLiveItemPos({ id: item.instanceId, xMm: snapped.xMm, yMm: snapped.yMm });
         }}
         onDragEnd={(e) => {
           const node = e.target;
           const c = stageRef.current?.container();
           if (c) c.style.cursor = "";
-          const tx = snap(node.x());
-          const ty = snap(node.y());
+          setSnapGuides([]);
+          const snapped = snapFurniturePosition(displayPlan, item, node.x(), node.y(), { snapEnabled });
+          const tx = snapped.xMm;
+          const ty = snapped.yMm;
           if (Math.abs(tx - node.x()) < 1 && Math.abs(ty - node.y()) < 1) {
             setLiveItemPos(null);
             onMoveCommit(item.instanceId, tx, ty);
@@ -445,6 +452,13 @@ export function RoomCanvas({
           strokeWidth={collided || selected ? 45 : isRug ? 25 : 20}
           dash={isRug ? [80, 50] : undefined}
           cornerRadius={20}
+        />
+        <FurnitureShape
+          category={item.category}
+          widthMm={item.widthMm}
+          depthMm={item.depthMm}
+          stroke={pal.wall}
+          frontColor={pal.front}
         />
         {/* front edge marker: semantic front is local +y */}
         <Line
@@ -758,7 +772,9 @@ export function RoomCanvas({
                   const drag = vertexDragRef.current;
                   if (!drag) return;
                   const node = e.target;
-                  setLiveWalls(moveVertex(drag.basePlan, drag.from, { x: Math.round(node.x()), y: Math.round(node.y()) }));
+                  const raw = { x: Math.round(node.x()), y: Math.round(node.y()) };
+                  const target = snapEnabled ? snapVertexOrtho(drag.basePlan, drag.from, raw) : raw;
+                  setLiveWalls(moveVertex(drag.basePlan, drag.from, target));
                 }}
                 onDragEnd={(e) => {
                   const drag = vertexDragRef.current;
@@ -770,13 +786,26 @@ export function RoomCanvas({
                   setLiveWalls(null);
                   const base = drag?.basePlan ?? plan;
                   const from = drag?.from ?? v;
-                  onWallsChange(moveVertex(base, from, { x: snap(node.x()), y: snap(node.y()) }));
+                  const raw = { x: snap(node.x()), y: snap(node.y()) };
+                  const target = snapEnabled ? snapVertexOrtho(base, from, raw) : raw;
+                  onWallsChange(moveVertex(base, from, target));
                 }}
               />
             ))}
             {plan.architecturalElements.map(renderElement)}
             {floorItems.map(renderFurniture)}
             {obstacleItems.map(renderFurniture)}
+            {snapGuides.map((g, idx) => (
+              <Line
+                key={`snap-guide-${idx}`}
+                points={[g.x1, g.y1, g.x2, g.y2]}
+                stroke={g.kind === "wall" ? pal.gapWall : pal.gapItem}
+                strokeWidth={18}
+                dash={[50, 35]}
+                opacity={0.85}
+                listening={false}
+              />
+            ))}
             {/* gap measures for the selected item: dashed line + little box */}
             {[
               wallGap && { g: wallGap, color: pal.gapWall, key: "gap-wall" },

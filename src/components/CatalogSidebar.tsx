@@ -3,6 +3,7 @@ import type { CatalogItem } from "@/types/room";
 import { FurnitureCategorySchema } from "@/types/room";
 import { formatDimension } from "@/engine/units";
 import type { DisplayUnits } from "@/types/room";
+import { CategoryThumbnail } from "./FurnitureArt";
 
 const CATEGORIES: readonly (typeof FurnitureCategorySchema.options)[number][] =
   FurnitureCategorySchema.options;
@@ -94,9 +95,14 @@ export function CatalogSidebar({ units, onAdd, onAddCustom }: CatalogSidebarProp
         {!loadError && filtered.length === 0 && <p className="notice">No items match these filters.</p>}
         {filtered.map((item) => (
           <button key={item.id} className="catalog-item" onClick={() => onAdd(item)}>
-            <span className="name">{item.name}</span>
-            <span className="meta">
-              {item.retailer} · {formatDimension(item.widthMm, units)} × {formatDimension(item.depthMm, units)} · {item.category}
+            <span className="catalog-thumb">
+              <CategoryThumbnail category={item.category} />
+            </span>
+            <span className="catalog-text">
+              <span className="name">{item.name}</span>
+              <span className="meta">
+                {item.retailer} · {formatDimension(item.widthMm, units)} × {formatDimension(item.depthMm, units)} · {item.category}
+              </span>
             </span>
           </button>
         ))}

@@ -1,0 +1,6 @@
+
+> room-playground@0.1.0 api:dev
+> tsx api/server.ts
+
+api listening on 3001
+POST /api/analyze 400

@@ -46,22 +46,6 @@ export function SelectionBar({ item, units, onRotate, onResize, onDuplicate, onD
       className="selection-bar"
       role="toolbar"
       aria-label="Selected item controls"
-      style={{
-        position: "fixed",
-        left: "50%",
-        transform: "translateX(-50%)",
-        bottom: 16,
-        zIndex: 20,
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "6px 10px",
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        borderRadius: 10,
-        boxShadow: "var(--shadow)",
-        maxWidth: "min(94vw, 640px)",
-      }}
     >
       <span
         title={item.label}
