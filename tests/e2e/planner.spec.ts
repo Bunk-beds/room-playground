@@ -14,11 +14,11 @@ test.describe("core planning flow", () => {
     await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
     await page.getByRole("button", { name: "Close catalog" }).click();
 
-    // rotate via toolbar
-    await page.getByRole("button", { name: "Rotate" }).first().click();
+    // rotate via the selection bar
+    await page.getByRole("button", { name: "Rotate 90 degrees clockwise" }).click();
 
-    // delete via toolbar
-    await page.getByRole("button", { name: "Delete" }).first().click();
+    // delete via the selection bar
+    await page.getByRole("button", { name: "Delete item" }).click();
     await expect(page.getByText("Selected:")).toHaveCount(0);
   });
 
@@ -102,7 +102,11 @@ test.describe("CUJ 1: reshape the room", () => {
           window.__rpPlan!.walls.some((w) => w.startMm.x === 0 && w.startMm.y === 0 && w.endMm.x === 5000),
         );
       });
-    await page.waitForTimeout(150); // refit after geometry change
+    await page.waitForTimeout(150);
+    // a length edit keeps the wall topology, so the camera does not refit on its
+    // own; refit like a user would, or the widened room runs off the canvas
+    await page.getByRole("button", { name: "Fit" }).click();
+    await page.waitForTimeout(150); // let the new view settle
 
     // 2. double-click the middle of the right wall to split it (add a vertex)
     const midRight = await mmToScreen(page, 5000, 1500);

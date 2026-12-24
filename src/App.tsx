@@ -306,12 +306,6 @@ export default function App() {
           <button onClick={actions.redo} disabled={state.future.length === 0} aria-label="Redo">
             Redo
           </button>
-          <button onClick={() => selectedId && actions.rotateFurniture(selectedId)} disabled={!selected} aria-label="Rotate selected item 90 degrees">
-            Rotate
-          </button>
-          <button onClick={() => selectedId && actions.removeFurniture(selectedId)} disabled={!selected} aria-label="Delete selected item">
-            Delete
-          </button>
           <button className="primary" onClick={() => setShowShareModal(true)}>
             Share / Export
           </button>

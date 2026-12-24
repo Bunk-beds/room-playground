@@ -174,6 +174,13 @@ button[aria-pressed="true"] {
   margin: 0 0 8px;
 }
 
+/* quick-add buttons in the Doors & windows panel; tight so "+ Radiator" fits */
+.quick-add {
+  padding: 5px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -454,7 +461,7 @@ textarea {
 
 .add-fab {
   position: absolute;
-  /* clear of the two-line hint bar at the canvas bottom */
+  /* clear of the hint bar at the canvas bottom */
   bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
