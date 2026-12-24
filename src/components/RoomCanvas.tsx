@@ -667,9 +667,18 @@ export function RoomCanvas({
               onTap={(e) => {
                 e.cancelBubble = true;
               }}
-              onDragStart={() => startFurnDrag(item, "rotate")}
-              onDragMove={(e) => onFurnDragMove(e.target)}
-              onDragEnd={(e) => onFurnDragEnd(e.target)}
+              onDragStart={(e) => {
+                e.cancelBubble = true;
+                startFurnDrag(item, "rotate");
+              }}
+              onDragMove={(e) => {
+                e.cancelBubble = true;
+                onFurnDragMove(e.target);
+              }}
+              onDragEnd={(e) => {
+                e.cancelBubble = true;
+                onFurnDragEnd(e.target);
+              }}
             />
             {/* width handle on the right edge */}
             <Line
@@ -692,9 +701,18 @@ export function RoomCanvas({
               onTap={(e) => {
                 e.cancelBubble = true;
               }}
-              onDragStart={() => startFurnDrag(item, "width")}
-              onDragMove={(e) => onFurnDragMove(e.target)}
-              onDragEnd={(e) => onFurnDragEnd(e.target)}
+              onDragStart={(e) => {
+                e.cancelBubble = true;
+                startFurnDrag(item, "width");
+              }}
+              onDragMove={(e) => {
+                e.cancelBubble = true;
+                onFurnDragMove(e.target);
+              }}
+              onDragEnd={(e) => {
+                e.cancelBubble = true;
+                onFurnDragEnd(e.target);
+              }}
             />
             {/* depth handle on the front edge */}
             <Line
@@ -717,9 +735,18 @@ export function RoomCanvas({
               onTap={(e) => {
                 e.cancelBubble = true;
               }}
-              onDragStart={() => startFurnDrag(item, "depth")}
-              onDragMove={(e) => onFurnDragMove(e.target)}
-              onDragEnd={(e) => onFurnDragEnd(e.target)}
+              onDragStart={(e) => {
+                e.cancelBubble = true;
+                startFurnDrag(item, "depth");
+              }}
+              onDragMove={(e) => {
+                e.cancelBubble = true;
+                onFurnDragMove(e.target);
+              }}
+              onDragEnd={(e) => {
+                e.cancelBubble = true;
+                onFurnDragEnd(e.target);
+              }}
             />
           </Group>
         )}
