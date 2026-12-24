@@ -25,7 +25,7 @@ Copy `.env.example` to `.env` and set values as needed (see below).
 - **Top nav:** editable board title, **My Boards** (named boards stored in
   `localStorage`), and a light/dark theme toggle.
 - **Floating left rail** (`Placement tools`): snap toggle, clearances toggle,
-  custom item.
+  grid toggle, custom item.
 - **Floating right rail** (`Board tools`): undo, redo, rotate, delete, and
   **Share / Export**.
 - **Bottom-centre "+ Add furniture"** button opens the catalog as a sheet
@@ -41,6 +41,29 @@ On the canvas:
 - Double-click a wall to split it at that point, inserting a vertex.
 - Select a vertex and choose **Remove vertex** to merge the two adjacent
   walls.
+
+## Keyboard and canvas feedback
+
+Shortcuts (ignored while typing in form fields):
+
+- **Arrow keys** nudge the selection — 50 mm with snap on, 10 mm with it off.
+- **R** rotates the selected item; **Ctrl/Cmd+D** duplicates it;
+  **Delete/Backspace** removes it; **Escape** deselects or closes an open dialog.
+
+Left rail toggles: **Snap**, **Clearances**, **Grid** (500 mm guide lines),
+and **Custom item**.
+
+Canvas feedback:
+
+- A skirting-board strip renders inside each wall.
+- Selecting an item shows gap measures: dashed lines with boxed distances to
+  the nearest wall and nearest obstacle.
+- Hovered items get a slight scale-up and drop shadow.
+- Placed items scale in; after a drag an item glides to its snapped position.
+
+Toasts confirm add/remove/duplicate. The top nav shows room stats (floor
+area, item count, floor coverage %), and an empty room shows a hint to add
+furniture.
 
 ## Sharing and persistence
 
