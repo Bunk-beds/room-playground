@@ -4,7 +4,7 @@
 > New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
 > Design decisions below are locked unless the user changes them — don't re-litigate.
 
-**Last updated:** 2026-12-24 · **main:** `c3586dd` · **origin:** push after gates
+**Last updated:** 2026-12-24 · **main:** `570dcf9` · **origin:** synced
 
 ---
 
@@ -16,6 +16,7 @@
 - **Pedal-style shell**: top nav w/ editable board title, floating rails, "+ Add furniture" sheet, My Boards (localStorage named boards), zoom-aware scale bar, toasts, undo/redo (50 steps), light/dark themes.
 - **Elements UI**: ElementsPanel (add/edit/delete doors, windows, radiators, pillars; wall/offset/width/door-type/swing/hinge/primary), SelectionBar (inline W×D, rotate ±15/±90, duplicate, delete), 44px coarse-pointer touch targets.
 - **Sims-style manipulation (task-6)**: drag doors/windows/radiators along walls with end-handle resize, free-drag pillars, click-to-select floating inspector, furniture on-canvas rotate + edge-resize handles (15° magnetic snap), pure helpers in `src/engine/elementEdit.ts` (14 unit tests).
+- **Site-load hardening (570dcf9)**: vite `strictPort` + host + watch-ignore worktrees + preview proxy :4173→:3001; React ErrorBoundary in main.tsx (recoverable fallback + Reload); WebGL try/catch in Room3DView with clean fallback message.
 - **3D**: lazy-loaded Three.js view — OrbitControls camera, ceiling slider, reset camera, raycasted furniture drag-to-move committing to 2D plan, real heights.
 - **Design track (V1)**: `plan.design` schema (wall color/pattern/accent wall+color, floor color/pattern, window frame/glass/mullions, door color), backward-compatible (`.optional()` + per-field defaults), DesignPanel UI, 2D canvas colors, 3D procedural materials (stripe/dot/panel walls, wood/tile/concrete floors, glass styles), dark-mode theme-palette fallback for untouched plans.
 - **Tests**: 159 unit (14 files, ≥85% coverage gate on engine+api), 25 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets), lint 0 errors, tsc clean.
@@ -39,6 +40,7 @@
 6. **Slanted house / floor slope** *(user-clarified: houses built at a slant)*: per-room (or per-wall) slope setting — the floor plane tilts, so tall furniture standing on it can't sit fully flush against a wall (wardrobes gap at top or bottom, cabinets sit further off the wall on one side than the other). Implementation shape: `design.floorSlopeDeg` + slope axis (which direction the floor falls); collision/placement rules compare furniture top edges against the sloped wall plane instead of assuming square; 3D renders furniture standing on the sloped plane. 2D stays top-down (slope invisible from above) but placement math accounts for it. Glimmer-friendly: mostly engine math + tests.
 7. **Draw-wall tool**: start a wall from any existing vertex and extend outward (bays, alcoves, L/irregular shapes) keeping the loop closed. Free-floating multi-room walls are a schema change — out of scope unless asked.
 8. **Feature-rich extras (pick up as time allows)**: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
+9. **Ponytail-audit remainder** (audit/ponytail-audit.md, beyond the in-flight fix tasks): persistence `validateAndClose` helper; lz-string → native CompressionStream (async); shared `clamp`; DesignPanel option lists from DesignSchema `.options`; CATEGORIES alias `.options`; hardcode snapFurniturePosition opts 50/90/60; ShareExportModal double memo; shared 50mm snap lambda; drop `export` on internal-only symbols; drop @testing-library/react dep.
 
 ## Known trade-offs (won't fix unless asked)
 
