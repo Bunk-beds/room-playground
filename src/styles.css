@@ -109,10 +109,10 @@ button[aria-pressed="true"] {
 .app {
   display: grid;
   grid-template-rows: auto 1fr;
-  grid-template-columns: 280px 1fr 320px;
+  grid-template-columns: 1fr 320px;
   grid-template-areas:
-    "toolbar toolbar toolbar"
-    "catalog canvas side";
+    "toolbar toolbar"
+    "canvas side";
   height: 100%;
 }
 
@@ -396,18 +396,11 @@ textarea {
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto auto;
+    grid-template-rows: auto 1fr auto;
     grid-template-areas:
       "toolbar"
       "canvas"
-      "catalog"
       "side";
-  }
-
-  .catalog {
-    max-height: 420px;
-    border-right: none;
-    border-top: 1px solid var(--border);
   }
 
   .side {
@@ -421,4 +414,157 @@ textarea {
     bottom: 56px;
     right: 8px;
   }
+}
+/* --- Pedal-style shell: nav title, floating rails, add sheet, boards --- */
+
+.nav-title {
+  flex: 0 1 260px;
+  min-width: 120px;
+  padding: 5px 8px;
+  font-weight: 600;
+}
+
+.rail {
+  position: absolute;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  z-index: 20;
+}
+
+.rail-left {
+  left: 10px;
+}
+
+.rail-right {
+  right: 10px;
+}
+
+.rail button {
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.add-fab {
+  position: absolute;
+  /* clear of the two-line hint bar at the canvas bottom */
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 10px 22px;
+  font-weight: 650;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+}
+
+.add-fab:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 40;
+}
+
+.sheet {
+  position: fixed;
+  left: 50%;
+  top: 9vh;
+  transform: translateX(-50%);
+  width: min(760px, 94vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  z-index: 41;
+  overflow: hidden;
+}
+
+.sheet .catalog {
+  flex: 1;
+  min-height: 0;
+  border-right: none;
+  max-height: none;
+}
+
+.sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 4px 9px;
+}
+
+.board-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.board-row.active {
+  background: var(--surface-2);
+}
+
+.board-name {
+  flex: 1;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  font-weight: 550;
+}
+
+.board-date {
+  white-space: nowrap;
+}
+
+.scale-bar {
+  position: absolute;
+  right: 10px;
+  bottom: 52px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  pointer-events: none;
+}
+
+.scale-bar-line {
+  display: inline-block;
+  height: 6px;
+  border-left: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
 }

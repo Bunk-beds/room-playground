@@ -4,8 +4,20 @@ import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
 import { detectCollisions, roomCentroid } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
-import { decodePlanFromHash, loadDraftFromLocalStorage, saveDraftToLocalStorage } from "@/state/persistence";
+import {
+  deleteBoard,
+  decodePlanFromHash,
+  getActiveBoardId,
+  getBoard,
+  listBoards,
+  loadDraftFromLocalStorage,
+  newBoardId,
+  setActiveBoardId,
+  upsertBoard,
+  type StoredBoard,
+} from "@/state/persistence";
 import { nextInstanceId, useRoomStore } from "@/state/roomStore";
+import { BoardsModal } from "@/components/BoardsModal";
 import { CatalogSidebar } from "@/components/CatalogSidebar";
 import { CustomFurnitureModal, type CustomFurnitureDraft } from "@/components/CustomFurnitureModal";
 import { RoomCanvas } from "@/components/RoomCanvas";
@@ -13,10 +25,27 @@ import { RoomContextPanel } from "@/components/RoomContextPanel";
 import { FengShuiPanel } from "@/components/FengShuiPanel";
 import { ShareExportModal } from "@/components/ShareExportModal";
 
-function initialPlan(): RoomPlan {
+function initialBoard(): StoredBoard {
   const fromHash = window.location.hash ? decodePlanFromHash(window.location.hash) : {};
-  if (fromHash.plan) return fromHash.plan;
-  return loadDraftFromLocalStorage() ?? createRectangleRoom();
+  if (fromHash.plan) {
+    // a shared link starts its own board instead of clobbering the active one
+    const board: StoredBoard = { id: newBoardId(), name: "Shared board", updatedAt: Date.now(), plan: fromHash.plan };
+    upsertBoard(board);
+    setActiveBoardId(board.id);
+    return board;
+  }
+  const active = getBoard(getActiveBoardId());
+  if (active) return active;
+  // first run: adopt the legacy draft (if any) as the first board
+  const board: StoredBoard = {
+    id: newBoardId(),
+    name: "Untitled board",
+    updatedAt: Date.now(),
+    plan: loadDraftFromLocalStorage() ?? createRectangleRoom(),
+  };
+  upsertBoard(board);
+  setActiveBoardId(board.id);
+  return board;
 }
 
 function themeFromStorage(): "light" | "dark" {
@@ -28,8 +57,14 @@ function themeFromStorage(): "light" | "dark" {
 }
 
 export default function App() {
-  const { state, actions } = useRoomStore(useMemo(() => initialPlan(), []));
+  const [initial] = useState(() => initialBoard());
+  const { state, actions } = useRoomStore(useMemo(() => initial.plan, []));
   const { plan, selectedId, showClearances } = state;
+  const [boardId, setBoardId] = useState(initial.id);
+  const [boardName, setBoardName] = useState(initial.name);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [boardList, setBoardList] = useState<StoredBoard[]>(() => listBoards());
   // Test hook: Konva renders to canvas, so e2e assertions read the live plan here.
   useEffect(() => {
     window.__rpPlan = plan;
@@ -49,11 +84,11 @@ export default function App() {
     }
   }, [theme]);
 
-  // Autosave draft, debounced.
+  // Autosave the active board, debounced.
   useEffect(() => {
-    const t = setTimeout(() => saveDraftToLocalStorage(plan), 500);
+    const t = setTimeout(() => upsertBoard({ id: boardId, name: boardName, updatedAt: Date.now(), plan }), 500);
     return () => clearTimeout(t);
-  }, [plan]);
+  }, [plan, boardId, boardName]);
 
   const collisions = useMemo(() => detectCollisions(plan), [plan]);
   const collisionIds = useMemo(() => new Set(collisions.map((c) => c.itemId)), [collisions]);
@@ -112,6 +147,41 @@ export default function App() {
     [actions, plan],
   );
 
+  const refreshBoards = useCallback(() => setBoardList(listBoards()), []);
+  const loadBoard = useCallback(
+    (board: StoredBoard) => {
+      actions.setPlan(board.plan);
+      setBoardId(board.id);
+      setBoardName(board.name);
+      setActiveBoardId(board.id);
+      setBoardsOpen(false);
+    },
+    [actions],
+  );
+  const newBoard = useCallback(() => {
+    loadBoard({ id: newBoardId(), name: "Untitled board", updatedAt: Date.now(), plan: createRectangleRoom() });
+  }, [loadBoard]);
+  const renameBoard = useCallback(
+    (id: string, name: string) => {
+      if (id === boardId) setBoardName(name);
+      const b = getBoard(id);
+      if (b) upsertBoard({ ...b, name, updatedAt: Date.now() });
+      refreshBoards();
+    },
+    [boardId, refreshBoards],
+  );
+  const removeBoard = useCallback(
+    (id: string) => {
+      deleteBoard(id);
+      refreshBoards();
+      if (id === boardId) {
+        const next = listBoards()[0];
+        if (next) loadBoard(next);
+      }
+    },
+    [boardId, loadBoard, refreshBoards],
+  );
+
   // Keyboard shortcuts; ignore while typing in form fields.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,6 +190,8 @@ export default function App() {
       if (e.key === "Escape") {
         setShowCustomModal(false);
         setShowShareModal(false);
+        setBoardsOpen(false);
+        setCatalogOpen(false);
         actions.select(null);
         return;
       }
@@ -153,37 +225,58 @@ export default function App() {
     <div className="app">
       <header className="toolbar">
         <span className="brand">Room Playground</span>
-        <button onClick={actions.undo} disabled={state.past.length === 0} aria-label="Undo">
-          Undo
-        </button>
-        <button onClick={actions.redo} disabled={state.future.length === 0} aria-label="Redo">
-          Redo
-        </button>
-        <button onClick={() => selectedId && actions.rotateFurniture(selectedId)} disabled={!selected} aria-label="Rotate selected item 90 degrees">
-          Rotate
-        </button>
-        <button onClick={() => selectedId && actions.removeFurniture(selectedId)} disabled={!selected} aria-label="Delete selected item">
-          Delete
-        </button>
-        <button aria-pressed={snapEnabled} onClick={() => setSnapEnabled((s) => !s)}>
-          Snap 50 mm
-        </button>
-        <button aria-pressed={showClearances} onClick={actions.toggleClearances}>
-          Clearances
+        <input
+          className="nav-title"
+          aria-label="Board title"
+          value={boardName}
+          maxLength={60}
+          onChange={(e) => setBoardName(e.target.value)}
+          onBlur={() => {
+            if (!boardName.trim()) setBoardName("Untitled board");
+          }}
+        />
+        <button onClick={() => { refreshBoards(); setBoardsOpen(true); }} aria-label="My boards">
+          My Boards
         </button>
         <span className="spacer" />
         {selected && <span className="small">Selected: {selected.label}</span>}
         <button onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))} aria-label="Toggle colour theme">
           {theme === "light" ? "Dark" : "Light"}
         </button>
-        <button className="primary" onClick={() => setShowShareModal(true)}>
-          Share / Export
-        </button>
       </header>
 
-      <CatalogSidebar units={plan.unitsDisplay} onAdd={addCatalogItem} onAddCustom={() => setShowCustomModal(true)} />
-
       <main className="canvas-wrap">
+        <div className="rail rail-left" aria-label="Placement tools">
+          <button aria-pressed={snapEnabled} onClick={() => setSnapEnabled((s) => !s)}>
+            Snap
+          </button>
+          <button aria-pressed={showClearances} onClick={actions.toggleClearances}>
+            Clearances
+          </button>
+          <button onClick={() => setShowCustomModal(true)}>
+            Custom item
+          </button>
+        </div>
+        <div className="rail rail-right" aria-label="Board tools">
+          <button onClick={actions.undo} disabled={state.past.length === 0} aria-label="Undo">
+            Undo
+          </button>
+          <button onClick={actions.redo} disabled={state.future.length === 0} aria-label="Redo">
+            Redo
+          </button>
+          <button onClick={() => selectedId && actions.rotateFurniture(selectedId)} disabled={!selected} aria-label="Rotate selected item 90 degrees">
+            Rotate
+          </button>
+          <button onClick={() => selectedId && actions.removeFurniture(selectedId)} disabled={!selected} aria-label="Delete selected item">
+            Delete
+          </button>
+          <button className="primary" onClick={() => setShowShareModal(true)}>
+            Share / Export
+          </button>
+        </div>
+        <button className="add-fab" onClick={() => setCatalogOpen(true)}>
+          + Add furniture
+        </button>
         <RoomCanvas
           plan={plan}
           selectedId={selectedId}
@@ -200,6 +293,17 @@ export default function App() {
         />
       </main>
 
+      {catalogOpen && (
+        <div className="sheet-backdrop" onClick={() => setCatalogOpen(false)}>
+          <div className="sheet" role="dialog" aria-label="Catalog sheet" onClick={(e) => e.stopPropagation()}>
+            <button className="sheet-close" aria-label="Close catalog" onClick={() => setCatalogOpen(false)}>
+              ✕
+            </button>
+            <CatalogSidebar units={plan.unitsDisplay} onAdd={addCatalogItem} onAddCustom={() => setShowCustomModal(true)} />
+          </div>
+        </div>
+      )}
+
       <div className="side">
         <RoomContextPanel
           plan={plan}
@@ -212,6 +316,17 @@ export default function App() {
 
       {showCustomModal && (
         <CustomFurnitureModal onConfirm={addCustomItem} onCancel={() => setShowCustomModal(false)} />
+      )}
+      {boardsOpen && (
+        <BoardsModal
+          boards={boardList}
+          activeId={boardId}
+          onLoad={loadBoard}
+          onNew={newBoard}
+          onRename={renameBoard}
+          onDelete={removeBoard}
+          onClose={() => setBoardsOpen(false)}
+        />
       )}
       {showShareModal && (
         <ShareExportModal

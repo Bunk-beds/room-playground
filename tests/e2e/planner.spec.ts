@@ -6,11 +6,13 @@ test.describe("core planning flow", () => {
   });
 
   test("adds furniture from the catalog, rotates and deletes it", async ({ page }) => {
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
     await expect(page.getByLabel("Furniture catalog")).toBeVisible();
 
     // add a bed from the catalog
     await page.getByRole("button", { name: /MALM bed/i }).first().click();
     await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
+    await page.getByRole("button", { name: "Close catalog" }).click();
 
     // rotate via toolbar
     await page.getByRole("button", { name: "Rotate" }).click();
@@ -21,14 +23,18 @@ test.describe("core planning flow", () => {
   });
 
   test("keyboard shortcuts rotate and delete the selection", async ({ page }) => {
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: /desk/i }).first().click();
+    await page.getByRole("button", { name: "Close catalog" }).click();
     await page.keyboard.press("r");
     await page.keyboard.press("Delete");
     await expect(page.getByText("Selected:")).toHaveCount(0);
   });
 
   test("shares a link that restores the plan", async ({ page, context }) => {
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await page.getByRole("button", { name: "Close catalog" }).click();
     await page.getByRole("button", { name: "Share / Export" }).click();
     const link = await page.getByLabel("Share link (plan embedded in the URL)").inputValue();
     expect(link).toContain("#plan=");
@@ -46,9 +52,11 @@ test.describe("tablet viewport", () => {
 
   test("catalog, canvas and sharing work by touch", async ({ page }) => {
     await page.goto("/");
+    await page.getByRole("button", { name: "+ Add furniture" }).tap();
     await expect(page.getByLabel("Furniture catalog")).toBeVisible();
     await page.getByRole("button", { name: /MALM bed/i }).first().tap();
     await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
+    await page.getByRole("button", { name: "Close catalog" }).tap();
     await page.getByRole("button", { name: "Share / Export" }).tap();
     await expect(page.getByLabel("Share link (plan embedded in the URL)")).toBeVisible();
   });
@@ -139,18 +147,20 @@ test.describe("CUJ 1: reshape the room", () => {
 test.describe("CUJ 2 and 3: catalog, collisions and AI review", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByLabel("Furniture catalog")).toBeVisible();
+    await expect(page.getByRole("button", { name: "+ Add furniture" })).toBeVisible();
   });
 
   test("adds a custom desk and flags the overlap with a catalog item", async ({ page }) => {
     // catalog items and custom items both drop at the room centroid,
     // so the second one overlaps the first
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: /MALM bed/i }).first().click();
     await page.getByRole("button", { name: "+ Custom furniture" }).click();
     await page.getByLabel("Label").fill("Test desk");
     await page.getByLabel("Width (cm)").fill("120");
     await page.getByLabel("Depth (cm)").fill("60");
     await page.getByRole("button", { name: "Add to room" }).click();
+    await page.getByRole("button", { name: "Close catalog" }).click();
     await expect(page.getByText(/Selected: Test desk/i)).toBeVisible();
     // deterministic findings list shows the overlap collision
     await expect(page.getByText(/overlaps/i).first()).toBeVisible();
@@ -184,5 +194,37 @@ test.describe("CUJ 2 and 3: catalog, collisions and AI review", () => {
     await expect(page.getByText(/with AI review/)).toBeVisible();
     await expect(page.getByText("Balanced layout")).toBeVisible();
     await expect(page.getByRole("button", { name: /Add a rug/ })).toBeVisible();
+  });
+});
+test.describe("boards and scale", () => {
+  test("renames the board, creates a second board and switches between them", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
+    await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await page.getByRole("button", { name: "Close catalog" }).click();
+    await page.getByLabel("Board title").fill("Studio A");
+    await page.waitForTimeout(700); // autosave debounce
+
+    await page.getByRole("button", { name: "My Boards" }).click();
+    await expect(page.getByRole("button", { name: "Open board Studio A" })).toBeVisible();
+    await expect(page.getByText("Studio A (current)")).toBeVisible();
+    await page.getByRole("button", { name: "New board" }).click();
+    await expect(page.getByLabel("Board title")).toHaveValue("Untitled board");
+    expect(await page.evaluate(() => window.__rpPlan!.furniture.length)).toBe(0);
+
+    await page.getByRole("button", { name: "My Boards" }).click();
+    await page.getByRole("button", { name: "Open board Studio A" }).click();
+    await expect(page.getByLabel("Board title")).toHaveValue("Studio A");
+    expect(await page.evaluate(() => window.__rpPlan!.furniture.length)).toBe(1);
+  });
+
+  test("shows a zoom-aware scale bar", async ({ page }) => {
+    await page.goto("/");
+    const bar = page.locator(".scale-bar");
+    await expect(bar).toBeVisible();
+    const before = (await bar.textContent())!.trim();
+    // candidates step 2x, so three zooms guarantee a bracket change
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(bar).not.toHaveText(before);
   });
 });

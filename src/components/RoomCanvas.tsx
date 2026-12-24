@@ -111,6 +111,12 @@ export function RoomCanvas({
   const stageRef = useRef<Konva.Stage | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ scale: 0.1, x: 0, y: 0 });
+  // round mm length that renders ~60-140px at the current zoom
+  const scaleBarMm = useMemo(() => {
+    // largest round distance that still fits the ~140px bar slot
+    for (const c of [2000, 1000, 500, 200, 100]) if (c * view.scale <= 140) return c;
+    return 100;
+  }, [view.scale]);
   const [editingWallId, setEditingWallId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [selectedVertex, setSelectedVertex] = useState<Pt | null>(null);
@@ -506,15 +512,16 @@ export function RoomCanvas({
               const len = Math.round(Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y));
               const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
               const dl = Math.hypot(dir.x, dir.y) || 1;
+              const text = formatDimension(len, plan.unitsDisplay);
+              // generous invisible hit area: glyph-only hit-testing makes the
+              // label nearly impossible to click between characters
+              const hitW = text.length * 90 * 0.55 + 40;
+              const hitH = 90 * 1.7;
               return (
-                <Text
+                <Group
                   key={`${w.wallId}-label`}
-                  text={formatDimension(len, plan.unitsDisplay)}
                   x={mid.x + (dir.x / dl) * 220}
                   y={mid.y + (dir.y / dl) * 220}
-                  fontSize={90}
-                  fill={editingWallId === w.wallId ? pal.select : pal.label}
-                  align="center"
                   onClick={(e) => {
                     e.cancelBubble = true;
                     startLengthEdit(w.wallId);
@@ -523,7 +530,17 @@ export function RoomCanvas({
                     e.cancelBubble = true;
                     startLengthEdit(w.wallId);
                   }}
-                />
+                >
+                  <Rect x={-hitW / 2} y={-hitH / 2} width={hitW} height={hitH} fill="rgba(0,0,0,0)" />
+                  <Text
+                    text={text}
+                    fontSize={90}
+                    fill={editingWallId === w.wallId ? pal.select : pal.label}
+                    align="center"
+                    verticalAlign="middle"
+                    listening={false}
+                  />
+                </Group>
               );
             })}
             {vertices.map((v, i) => (
@@ -586,6 +603,10 @@ export function RoomCanvas({
           }}
         />
       )}
+      <div className="scale-bar" aria-label="Scale indicator">
+        <span className="scale-bar-line" style={{ width: Math.round(scaleBarMm * view.scale) }} />
+        <span>{formatDimension(scaleBarMm, plan.unitsDisplay)}</span>
+      </div>
       <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", gap: 4 }}>
         {selectedVertexLive && (
           <button

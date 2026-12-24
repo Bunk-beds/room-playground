@@ -74,6 +74,86 @@ export function clearDraft(): void {
   }
 }
 
+// --- Named boards ("My Boards") -------------------------------------------
+// A board is a named, saved plan. The board you are editing is the draft;
+// autosave keeps the stored copy in sync so every session has exactly one
+// active board and nothing is ever silently lost.
+
+export interface StoredBoard {
+  id: string;
+  name: string;
+  updatedAt: number;
+  plan: RoomPlan;
+}
+
+const BOARDS_KEY = "room-playground:boards";
+const ACTIVE_KEY = "room-playground:active-board";
+
+function readBoards(): StoredBoard[] {
+  try {
+    const raw = localStorage.getItem(BOARDS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (b): b is StoredBoard =>
+        typeof b === "object" && b !== null && typeof (b as StoredBoard).id === "string" &&
+        typeof (b as StoredBoard).name === "string" && typeof (b as StoredBoard).updatedAt === "number" &&
+        RoomPlanSchema.safeParse((b as StoredBoard).plan).success,
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function listBoards(): StoredBoard[] {
+  return readBoards().sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export function getBoard(id: string | null): StoredBoard | null {
+  if (!id) return null;
+  return readBoards().find((b) => b.id === id) ?? null;
+}
+
+export function upsertBoard(board: StoredBoard): void {
+  try {
+    const rest = readBoards().filter((b) => b.id !== board.id);
+    localStorage.setItem(BOARDS_KEY, JSON.stringify([board, ...rest]));
+  } catch {
+    // quota / private mode; in-memory state stays authoritative
+  }
+}
+
+export function deleteBoard(id: string): void {
+  try {
+    localStorage.setItem(BOARDS_KEY, JSON.stringify(readBoards().filter((b) => b.id !== id)));
+    if (getActiveBoardId() === id) setActiveBoardId(null);
+  } catch {
+    // ignore
+  }
+}
+
+export function getActiveBoardId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveBoardId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(ACTIVE_KEY, id);
+    else localStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function newBoardId(): string {
+  return `board-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function downloadPlanJson(plan: RoomPlan): void {
   const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
