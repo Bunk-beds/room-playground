@@ -1,21 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogItem } from "@/types/room";
+import { FurnitureCategorySchema } from "@/types/room";
 import { formatDimension } from "@/engine/units";
 import type { DisplayUnits } from "@/types/room";
 
-const CATEGORIES = [
-  "bed",
-  "wardrobe",
-  "desk",
-  "sofa",
-  "table",
-  "chair",
-  "mirror",
-  "storage",
-  "nightstand",
-  "rug",
-  "other",
-] as const;
+const CATEGORIES: readonly (typeof FurnitureCategorySchema.options)[number][] =
+  FurnitureCategorySchema.options;
 
 interface CatalogSidebarProps {
   units: DisplayUnits;
