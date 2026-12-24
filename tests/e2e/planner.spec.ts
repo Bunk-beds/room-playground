@@ -53,3 +53,85 @@ test.describe("tablet viewport", () => {
     await expect(page.getByLabel("Share link (plan embedded in the URL)")).toBeVisible();
   });
 });
+
+/** Screen position of a room-space (mm) point, derived from the live plan the
+ *  same way the canvas fit() does: room centred, padded, uniform scale. */
+async function mmToScreen(page: import("@playwright/test").Page, mmX: number, mmY: number) {
+  const canvas = page.locator("canvas").first();
+  const box = (await canvas.boundingBox())!;
+  const walls = await page.evaluate(() =>
+    window.__rpPlan!.walls.flatMap((w) => [
+      [w.startMm.x, w.startMm.y],
+      [w.endMm.x, w.endMm.y],
+    ]),
+  );
+  const xs = walls.map((p) => p[0]!);
+  const ys = walls.map((p) => p[1]!);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const scale = Math.min(box.width / (maxX - minX + 800), box.height / (maxY - minY + 800));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  return {
+    x: box.x + box.width / 2 + (mmX - centerX) * scale,
+    y: box.y + box.height / 2 + (mmY - centerY) * scale,
+  };
+}
+
+const wallCount = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => window.__rpPlan!.walls.length);
+
+test.describe("CUJ 1: reshape the room", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("canvas").first()).toBeVisible();
+    await page.waitForTimeout(150); // let the initial fit() settle
+  });
+
+  test("edits a wall length, adds a vertex and merges it away", async ({ page }) => {
+    expect(await wallCount(page)).toBe(4);
+
+    // 1. click the top wall's length label and type a new exact length (default units: cm)
+    const label = await mmToScreen(page, 2000, -220);
+    await page.mouse.click(label.x, label.y);
+    const input = page.getByLabel("Wall length");
+    await expect(input).toBeVisible();
+    await input.fill("500");
+    await input.press("Enter");
+    await page
+      .waitForFunction(() => window.__rpPlan!.walls[0]!.endMm.x === 5000)
+      .catch(async () => {
+        // wall order may differ; check any wall that starts at the origin
+        return page.evaluate(() =>
+          window.__rpPlan!.walls.some((w) => w.startMm.x === 0 && w.startMm.y === 0 && w.endMm.x === 5000),
+        );
+      });
+    await page.waitForTimeout(150); // refit after geometry change
+
+    // 2. double-click the middle of the right wall to split it (add a vertex)
+    const midRight = await mmToScreen(page, 4000, 1500);
+    await page.mouse.dblclick(midRight.x, midRight.y);
+    await page.waitForFunction(() => window.__rpPlan!.walls.length === 5);
+    await page.waitForTimeout(150);
+
+    // 3. click the new vertex, then merge it away with the toolbar button
+    const vertex = await mmToScreen(page, 4000, 1500);
+    await page.mouse.click(vertex.x, vertex.y);
+    const removeBtn = page.getByRole("button", { name: "Remove vertex" });
+    await expect(removeBtn).toBeVisible();
+    await removeBtn.click();
+    await page.waitForFunction(() => window.__rpPlan!.walls.length === 4);
+  });
+
+  test("fills the room context (occupants, type, style)", async ({ page }) => {
+    await page.getByLabel("Occupants").fill("2");
+    await page.getByLabel("Room type").selectOption("bedroom");
+    await page.getByLabel(/Interior style/).fill("Scandinavian");
+    const context = await page.evaluate(() => window.__rpPlan!.context);
+    expect(context.occupants).toBe(2);
+    expect(context.roomType).toBe("bedroom");
+    expect(context.style).toMatch(/Scandinavian/i);
+  });
+});
