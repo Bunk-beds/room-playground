@@ -107,7 +107,6 @@ describe("removeVertexAt", () => {
   it("merges the two walls meeting at a vertex", () => {
     const plan = rectangle();
     const w0 = plan.walls[0]!;
-    const w1 = plan.walls[1]!;
     const split = addVertexAt(plan, w0.wallId, { x: 2000, y: 0 })!;
     const secondId = split[1]!.wallId;
     const withCut: RoomPlan = { ...plan, walls: split };

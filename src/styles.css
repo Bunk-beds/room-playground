@@ -367,6 +367,7 @@ button[aria-pressed="true"] {
   position: absolute;
   bottom: 8px;
   left: 8px;
+  right: 170px; /* keep clear of the zoom/fit buttons */
   font-size: 12px;
   color: var(--muted);
   background: var(--surface);

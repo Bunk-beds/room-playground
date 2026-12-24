@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { DeterministicResult, FengShuiReport, RoomPlan } from "@/types/room";
 import { URL_HASH_WARN_CHARS } from "@/types/room";
 
@@ -14,10 +14,17 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
   const [phase, setPhase] = useState<Phase>("idle");
   const [report, setReport] = useState<FengShuiReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Spec: don't re-POST an identical plan until it mutates.
+  const analyzedHash = useRef<string | null>(null);
 
   const deterministicTotal = deterministic.ergonomics + deterministic.formSchool;
 
   const analyze = async () => {
+    const hash = JSON.stringify({ plan, deterministic });
+    if (report && analyzedHash.current === hash) {
+      setPhase("done");
+      return;
+    }
     setPhase("loading");
     setError(null);
     try {
@@ -32,6 +39,7 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
       }
       setReport((await res.json()) as FengShuiReport);
       setPhase("done");
+      analyzedHash.current = hash;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Analysis failed");
       setPhase("error");
