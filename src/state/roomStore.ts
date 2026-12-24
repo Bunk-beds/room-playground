@@ -1,5 +1,5 @@
 import { useCallback, useReducer } from "react";
-import type { ArchitecturalElement, PlacedFurniture, RoomContext, RoomPlan, RoomWall } from "@/types/room";
+import { DESIGN_DEFAULTS, type ArchitecturalElement, type Design, type PlacedFurniture, type RoomContext, type RoomPlan, type RoomWall } from "@/types/room";
 
 const HISTORY_LIMIT = 50;
 
@@ -168,6 +168,14 @@ export function useRoomStore(initialPlan: RoomPlan) {
     });
   }, []);
 
+  const setDesign = useCallback((patch: Partial<Design>) => {
+    dispatch({
+      type: "PATCH",
+      history: true,
+      patch: (plan) => ({ ...plan, design: { ...(plan.design ?? DESIGN_DEFAULTS), ...patch } }),
+    });
+  }, []);
+
   const setUnitsDisplay = useCallback((unitsDisplay: RoomPlan["unitsDisplay"]) => {
     dispatch({
       type: "PATCH",
@@ -189,6 +197,7 @@ export function useRoomStore(initialPlan: RoomPlan) {
       rotateFurniture,
       removeFurniture,
       setContext,
+      setDesign,
       setUnitsDisplay,
       setWalls,
       addElement,

@@ -25,6 +25,7 @@ import { RoomCanvas } from "@/components/RoomCanvas";
 const Room3DView = lazy(() => import("@/components/Room3DView"));
 import { RoomContextPanel } from "@/components/RoomContextPanel";
 import { ElementsPanel } from "@/components/ElementsPanel";
+import { DesignPanel } from "@/components/DesignPanel";
 import { SelectionBar } from "@/components/SelectionBar";
 import { FengShuiPanel } from "@/components/FengShuiPanel";
 import { ShareExportModal } from "@/components/ShareExportModal";
@@ -400,6 +401,7 @@ export default function App() {
           onContext={actions.setContext}
           onUnits={actions.setUnitsDisplay}
         />
+        <DesignPanel plan={plan} onDesign={actions.setDesign} />
         <ElementsPanel
           plan={plan}
           onAddElement={actions.addElement}
