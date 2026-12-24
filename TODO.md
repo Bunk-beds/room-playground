@@ -1,0 +1,64 @@
+# Room Playground — Project State & TODO
+
+> **Living document.** Update it on every merge (move items from Backlog → In progress → Done).
+> New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
+> Design decisions below are locked unless the user changes them — don't re-litigate.
+
+**Last updated:** 2026-12-24 · **main:** `ce4dfc9` · **origin:** 2 merges behind (push pending)
+
+---
+
+## Done (merged on main)
+
+- **Core planner**: Konva canvas, pan/zoom/fit, drag furniture, snap grid (50mm), wall editing (click length label to edit, drag vertices, double-click to split, remove-vertex merge), orthogonal length resize, wall-loop self-heal on load, <300mm wall guards.
+- **Catalog**: 205 curated items (4 retailers), search/category/retailer/size filters, SVG thumbnails, custom furniture modal.
+- **Engine**: deterministic Feng Shui + ergonomics scoring (labels, never raw IDs), collision detection (walls/overlap/door-swing/radiator/pillar), gap measures to walls & neighbours, magnetic wall-flush + item-alignment snapping with guide lines.
+- **Pedal-style shell**: top nav w/ editable board title, floating rails, "+ Add furniture" sheet, My Boards (localStorage named boards), zoom-aware scale bar, toasts, undo/redo (50 steps), light/dark themes.
+- **Elements UI**: ElementsPanel (add/edit/delete doors, windows, radiators, pillars; wall/offset/width/door-type/swing/hinge/primary), SelectionBar (inline W×D, rotate ±15/±90, duplicate, delete), 44px coarse-pointer touch targets.
+- **3D**: lazy-loaded Three.js view — OrbitControls camera, ceiling slider, reset camera, raycasted furniture drag-to-move committing to 2D plan, real heights.
+- **Design track (V1)**: `plan.design` schema (wall color/pattern/accent wall+color, floor color/pattern, window frame/glass/mullions, door color), backward-compatible (`.optional()` + per-field defaults), DesignPanel UI, 2D canvas colors, 3D procedural materials (stripe/dot/panel walls, wood/tile/concrete floors, glass styles), dark-mode theme-palette fallback for untouched plans.
+- **Tests**: 150 unit (13 files, ≥85% coverage gate on engine+api), 25 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets), lint 0 errors, tsc clean.
+- **Repo hygiene**: vendor code-splitting (konva/react/zod chunks), ponytail audits run twice, deps trimmed (@flatten-js/core removed).
+
+## In progress
+
+- **task-6 — Sims-style manipulation** (Qwen 4, `orchestrator/sims-manip`, branch `sims-manipulation`): drag doors/windows/radiators along walls + end-handle resize, free-drag pillars, click-to-select inspector, furniture rotate/edge-resize handles. **Not merged yet — review diff + visual check before merging.**
+
+## Approved, awaiting merge (in this order)
+
+1. **task-10** `design-dark-defaults` @ `404b8d4` — theme-palette fallback when `plan.design` absent (2D). Reviewed, approved.
+2. **task-8** `design-3d` @ `1392284` — 3D materials + window styles + `designTextures.ts`. Reviewed, approved. **Follow-ups filed** (see Backlog #1).
+3. Push `main` to origin after both merges (origin is behind).
+
+## Backlog (priority order)
+
+1. **3D materials follow-ups**: strengthen tinted-glass tint (reads like frosted at distance), raise wood-floor grain contrast, extend task-10 dark fallback to Room3DView (design absent → theme palette, not DESIGN_DEFAULTS hexes).
+2. **Game-style drag rotation (2D)**: grab-and-rotate on the selected item (drag around centre = free rotate, magnetic snap to 0/90/180/270 within ~8°); replace/augment the ±15° buttons. Touch-first.
+3. **Game-style drag rotation (3D)**: horizontal drag on selected furniture = yaw rotate; commit to plan on release.
+4. **Placement constraints (the "Sims rules")**: furniture can't be dragged outside the room polygon (clamp inside, rotation-aware); against walls it stops at the **skirting face** instead of the wall line; **exemptions**: rugs (go anywhere, under furniture) and mirrors (wall-hung, may touch walls).
+5. **Skirting thickness setting**: new `design.skirtingMm` (default 15, range 0–50, slider/number in DesignPanel); placement stop-distance and 2D/3D skirting strip width both read it. Depends on #4's stop logic.
+6. **Floor tilt (3D diorama tilt)**: slider that tilts the whole room plane around its base edge so users can peer at furniture from below/edge-on — inspection/play feature. *(If the user meant drainage slope for wet rooms instead, that's a different feature — ask before building it.)*
+7. **Draw-wall tool**: start a wall from any existing vertex and extend outward (bays, alcoves, L/irregular shapes) keeping the loop closed. Free-floating multi-room walls are a schema change — out of scope unless asked.
+8. **Feature-rich extras (pick up as time allows)**: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
+
+## Known trade-offs (won't fix unless asked)
+
+- AI analyze runs in degraded mode without LLM keys (`.env`); rate limiter is in-memory (resets on cold start).
+- Boards are localStorage-only (no cloud sync); `#plan=` URLs grow on furnished rooms.
+- Konva chunk ~307KB; code-split already done, further splitting = diminishing returns.
+
+## Gates (run after every merge)
+
+```sh
+npx tsc --noEmit
+npm run lint            # 0 errors required (1 known App.tsx warning OK)
+npx vitest run          # all green
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.pw-browsers" npx playwright test
+```
+
+## Worker allocation rules (current)
+
+- **Glimmer 1.5** (`colab-glimmer/glimmer_1_5`): vision-capable (beats Qwen on OSWorld 32.1 vs 17.2, VideoMME 66.0 vs 62.8, DeepSWE 74.1 vs 63.0) — give it visual QA, engine work (constraints/snapping/schema), e2e specs, backend. Weak on open-ended design taste.
+- **Qwen 4** (`atomic/active`): frontend pixel work — canvas interaction, panels, 3D view tweaks.
+- Max 4 concurrent, one worktree + branch each, disjoint write scopes on the board, lead reviews every diff before merge, one retry cap per task.
+- **Keep this TODO.md updated on every merge.**
