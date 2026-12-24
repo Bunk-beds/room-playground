@@ -7,8 +7,6 @@ import {
   type RoomPlan,
 } from "@/types/room";
 
-const STORAGE_KEY = "room-playground:draft";
-
 export function encodePlanToHash(plan: RoomPlan): { hash: string; tooLong: boolean } {
   const compressed = LZString.compressToEncodedURIComponent(JSON.stringify(plan));
   const hash = `#plan=${compressed}`;
@@ -43,28 +41,6 @@ export function parsePlanJson(json: string): { plan?: RoomPlan; error?: string }
     return { error: `Plan failed validation: ${parsed.error.issues[0]?.message ?? "invalid"}` };
   }
   return { plan: { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } };
-}
-
-export function saveDraftToLocalStorage(plan: RoomPlan): { ok: boolean; quotaExceeded?: boolean } {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
-    return { ok: true };
-  } catch (e) {
-    const quotaExceeded = e instanceof DOMException && e.name === "QuotaExceededError";
-    return { ok: false, quotaExceeded };
-  }
-}
-
-export function loadDraftFromLocalStorage(): RoomPlan | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = RoomPlanSchema.safeParse(JSON.parse(raw));
-    // schemaVersion migration hook: future versions transform here before validating
-    return parsed.success ? { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } : null;
-  } catch {
-    return null;
-  }
 }
 
 // --- Named boards ("My Boards") -------------------------------------------
