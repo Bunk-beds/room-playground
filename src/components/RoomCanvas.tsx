@@ -1,0 +1,416 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Stage, Layer, Group, Rect, Line, Text } from "react-konva";
+import type Konva from "konva";
+import type { PlacedFurniture, RoomPlan } from "@/types/room";
+import {
+  doorSwingPolygon,
+  pillarPolygon,
+  radiatorPolygon,
+  roomCentroid,
+  wallSpan,
+  type Pt,
+} from "@/engine/geometry";
+
+const PALETTES = {
+  light: {
+    roomFill: "#ffffff",
+    wall: "#3d3a33",
+    label: "#6d675c",
+    window: "#5b8db8",
+    radiator: "#c98a7d",
+    pillar: "#8a857a",
+    swing: "rgba(15, 107, 92, 0.12)",
+    swingStroke: "#0f6b5c",
+    select: "#0f6b5c",
+    collision: "#b3402e",
+    ink: "#23211c",
+    front: "#0f6b5c",
+    cat: {
+      bed: "#dbe7f0",
+      wardrobe: "#e8dcc8",
+      desk: "#dfe8dd",
+      sofa: "#f0e0d8",
+      table: "#eae4d2",
+      chair: "#e2e6ea",
+      mirror: "#d8ecef",
+      storage: "#e6e0ea",
+      nightstand: "#ece4d8",
+      rug: "#e9e5da",
+      other: "#e4e4e4",
+    } as Record<string, string>,
+  },
+  dark: {
+    roomFill: "#2a2823",
+    wall: "#c9c4b8",
+    label: "#a09a8d",
+    window: "#7fb2d9",
+    radiator: "#a05f52",
+    pillar: "#6b665c",
+    swing: "rgba(63, 164, 146, 0.15)",
+    swingStroke: "#3fa492",
+    select: "#3fa492",
+    collision: "#e0705c",
+    ink: "#ece9e1",
+    front: "#3fa492",
+    cat: {
+      bed: "#2c3e50",
+      wardrobe: "#4a3f2e",
+      desk: "#33452f",
+      sofa: "#4d3a30",
+      table: "#46402c",
+      chair: "#3a4148",
+      mirror: "#2f4a4d",
+      storage: "#443a4d",
+      nightstand: "#4a4234",
+      rug: "#3d3a30",
+      other: "#3c3c3c",
+    } as Record<string, string>,
+  },
+};
+
+interface View {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+interface RoomCanvasProps {
+  plan: RoomPlan;
+  selectedId: string | null;
+  collisionIds: Set<string>;
+  showClearances: boolean;
+  snapEnabled: boolean;
+  dark: boolean;
+  onSelect: (id: string | null) => void;
+  onMoveCommit: (id: string, x: number, y: number) => void;
+  onStageReady?: (stage: Konva.Stage | null) => void;
+}
+
+const flat = (pts: Pt[]) => pts.flatMap((p) => [p.x, p.y]);
+
+export function RoomCanvas({
+  plan,
+  selectedId,
+  collisionIds,
+  showClearances,
+  snapEnabled,
+  dark,
+  onSelect,
+  onMoveCommit,
+  onStageReady,
+}: RoomCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage | null>(null);
+  const [size, setSize] = useState({ w: 800, h: 600 });
+  const [view, setView] = useState<View>({ scale: 0.1, x: 0, y: 0 });
+  const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
+  const pal = dark ? PALETTES.dark : PALETTES.light;
+
+  const bounds = useMemo(() => {
+    const pts = plan.walls.flatMap((w) => [w.startMm, w.endMm]);
+    const minX = Math.min(...pts.map((p) => p.x));
+    const minY = Math.min(...pts.map((p) => p.y));
+    const maxX = Math.max(...pts.map((p) => p.x));
+    const maxY = Math.max(...pts.map((p) => p.y));
+    return { minX, minY, maxX, maxY };
+  }, [plan.walls]);
+
+  const fit = useCallback(() => {
+    const bw = bounds.maxX - bounds.minX || 1;
+    const bh = bounds.maxY - bounds.minY || 1;
+    const pad = 400;
+    const scale = Math.min(size.w / (bw + pad * 2), size.h / (bh + pad * 2));
+    setView({
+      scale,
+      x: size.w / 2 - ((bounds.minX + bounds.maxX) / 2) * scale,
+      y: size.h / 2 - ((bounds.minY + bounds.maxY) / 2) * scale,
+    });
+  }, [bounds, size.w, size.h]);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+    });
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  // Refit when the room geometry changes shape (preset switch), not on every edit.
+  const geomKey = plan.walls.map((w) => `${w.wallId}:${w.startMm.x},${w.startMm.y},${w.endMm.x},${w.endMm.y}`).join("|");
+  useEffect(() => {
+    fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geomKey, size.w, size.h]);
+
+  useEffect(() => {
+    onStageReady?.(stageRef.current);
+  }, [onStageReady]);
+
+  const onWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
+    e.evt.preventDefault();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return;
+    const direction = e.evt.deltaY > 0 ? -1 : 1;
+    setView((v) => {
+      const newScale = Math.min(2, Math.max(0.02, v.scale * (direction > 0 ? 1.1 : 1 / 1.1)));
+      const mx = (pointer.x - v.x) / v.scale;
+      const my = (pointer.y - v.y) / v.scale;
+      return { scale: newScale, x: pointer.x - mx * newScale, y: pointer.y - my * newScale };
+    });
+  }, []);
+
+  const onMouseDown = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (e.target !== stageRef.current) return;
+    panRef.current = {
+      startX: e.evt.clientX,
+      startY: e.evt.clientY,
+      viewX: view.x,
+      viewY: view.y,
+      moved: false,
+    };
+  }, [view.x, view.y]);
+
+  const onMouseMove = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+    const pan = panRef.current;
+    if (!pan) return;
+    const dx = e.evt.clientX - pan.startX;
+    const dy = e.evt.clientY - pan.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true;
+    setView((v) => ({ ...v, x: pan.viewX + dx, y: pan.viewY + dy }));
+  }, []);
+
+  const onMouseUp = useCallback(() => {
+    const pan = panRef.current;
+    panRef.current = null;
+    if (pan && !pan.moved) onSelect(null);
+  }, [onSelect]);
+
+  const snap = (v: number) => (snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
+
+  const centroid = roomCentroid(plan);
+  const roomPoints = plan.walls.flatMap((w) => [w.startMm.x, w.startMm.y]);
+  const floorItems = plan.furniture.filter((f) => f.layer === "floor");
+  const obstacleItems = plan.furniture.filter((f) => f.layer === "obstacle");
+
+  const renderFurniture = (item: PlacedFurniture) => {
+    const selected = item.instanceId === selectedId;
+    const collided = collisionIds.has(item.instanceId);
+    const isRug = item.category === "rug" || item.layer === "floor";
+    const fill = pal.cat[item.category] ?? pal.cat.other!;
+    return (
+      <Group
+        key={item.instanceId}
+        x={item.xMm}
+        y={item.yMm}
+        rotation={item.rotationDeg}
+        draggable
+        onClick={(e) => {
+          e.cancelBubble = true;
+          onSelect(item.instanceId);
+        }}
+        onTap={(e) => {
+          e.cancelBubble = true;
+          onSelect(item.instanceId);
+        }}
+        onDragEnd={(e) => {
+          const node = e.target;
+          onMoveCommit(item.instanceId, snap(node.x()), snap(node.y()));
+        }}
+      >
+        {showClearances && item.frontClearanceMm > 0 && !isRug && (
+          <Rect
+            x={-item.widthMm / 2}
+            y={item.depthMm / 2}
+            width={item.widthMm}
+            height={item.frontClearanceMm}
+            fill="transparent"
+            stroke={pal.swingStroke}
+            dash={[60, 40]}
+            strokeWidth={20}
+            opacity={0.5}
+            listening={false}
+          />
+        )}
+        <Rect
+          x={-item.widthMm / 2}
+          y={-item.depthMm / 2}
+          width={item.widthMm}
+          height={item.depthMm}
+          fill={fill}
+          opacity={isRug ? 0.55 : 1}
+          stroke={collided ? pal.collision : selected ? pal.select : pal.wall}
+          strokeWidth={collided || selected ? 45 : isRug ? 25 : 20}
+          dash={isRug ? [80, 50] : undefined}
+          cornerRadius={20}
+        />
+        {/* front edge marker: semantic front is local +y */}
+        <Line
+          points={[-item.widthMm / 2 + 40, item.depthMm / 2 - 20, item.widthMm / 2 - 40, item.depthMm / 2 - 20]}
+          stroke={pal.front}
+          strokeWidth={35}
+          opacity={0.8}
+          listening={false}
+        />
+        <Text
+          text={item.label}
+          x={0}
+          y={0}
+          width={Math.max(item.widthMm, item.depthMm)}
+          align="center"
+          verticalAlign="middle"
+          fontSize={Math.min(120, Math.min(item.widthMm, item.depthMm) / 3.2)}
+          fill={pal.ink}
+          listening={false}
+          wrap="none"
+          ellipsis
+        />
+      </Group>
+    );
+  };
+
+  const renderElement = (el: RoomPlan["architecturalElements"][number]) => {
+    if (el.type === "pillar") {
+      const poly = pillarPolygon(el);
+      if (!poly) return null;
+      return <Line key={el.id} points={flat(poly)} closed fill={pal.pillar} stroke={pal.wall} strokeWidth={20} />;
+    }
+    const span = wallSpan(plan, el);
+    if (!span) return null;
+    if (el.type === "radiator") {
+      const poly = radiatorPolygon(plan, el);
+      if (!poly) return null;
+      return (
+        <Line key={el.id} points={flat(poly)} closed fill={pal.radiator} opacity={0.7} stroke={pal.wall} strokeWidth={15} />
+      );
+    }
+    if (el.type === "window") {
+      return (
+        <Group key={el.id}>
+          <Line
+            points={[span.start.x, span.start.y, span.end.x, span.end.y]}
+            stroke={pal.window}
+            strokeWidth={90}
+            lineCap="butt"
+          />
+          <Text
+            text="window"
+            x={(span.start.x + span.end.x) / 2 + span.normal.x * 180}
+            y={(span.start.y + span.end.y) / 2 + span.normal.y * 180}
+            fontSize={95}
+            fill={pal.label}
+            align="center"
+            listening={false}
+          />
+        </Group>
+      );
+    }
+    // door
+    const swing = doorSwingPolygon(plan, el);
+    const hinge = el.hingeSide === "left" ? span.start : span.end;
+    return (
+      <Group key={el.id}>
+        {/* gap in the wall */}
+        <Line
+          points={[span.start.x, span.start.y, span.end.x, span.end.y]}
+          stroke={pal.roomFill}
+          strokeWidth={110}
+          lineCap="butt"
+        />
+        {swing && (
+          <Line
+            points={flat(swing)}
+            closed
+            fill={pal.swing}
+            stroke={pal.swingStroke}
+            strokeWidth={18}
+            dash={[50, 35]}
+            opacity={0.9}
+          />
+        )}
+        <Line
+          points={[hinge.x, hinge.y, span.end.x, span.end.y]}
+          stroke={pal.wall}
+          strokeWidth={40}
+          lineCap="round"
+        />
+        <Text
+          text={el.isPrimaryEntry ? "entry" : "door"}
+          x={(span.start.x + span.end.x) / 2 + span.normal.x * 220}
+          y={(span.start.y + span.end.y) / 2 + span.normal.y * 220}
+          fontSize={95}
+          fill={el.isPrimaryEntry ? pal.select : pal.label}
+          fontStyle={el.isPrimaryEntry ? "bold" : "normal"}
+          align="center"
+          listening={false}
+        />
+      </Group>
+    );
+  };
+
+  return (
+    <div ref={containerRef} style={{ width: "100%", height: "100%" }}>
+      <Stage
+        ref={(node) => {
+          stageRef.current = node;
+        }}
+        width={size.w}
+        height={size.h}
+        onWheel={onWheel}
+        onMouseDown={onMouseDown}
+        onMouseMove={onMouseMove}
+        onMouseUp={onMouseUp}
+        onMouseLeave={onMouseUp}
+        style={{ touchAction: "none" }}
+      >
+        <Layer>
+          <Group scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}>
+            <Line points={roomPoints} closed fill={pal.roomFill} stroke="transparent" />
+            {plan.walls.map((w) => (
+              <Line
+                key={w.wallId}
+                points={[w.startMm.x, w.startMm.y, w.endMm.x, w.endMm.y]}
+                stroke={pal.wall}
+                strokeWidth={100}
+                lineCap="butt"
+              />
+            ))}
+            {plan.walls.map((w) => {
+              const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
+              const len = Math.round(Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y));
+              const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
+              const dl = Math.hypot(dir.x, dir.y) || 1;
+              return (
+                <Text
+                  key={`${w.wallId}-label`}
+                  text={`${(len / 1000).toFixed(2)} m`}
+                  x={mid.x + (dir.x / dl) * 220}
+                  y={mid.y + (dir.y / dl) * 220}
+                  fontSize={90}
+                  fill={pal.label}
+                  align="center"
+                  listening={false}
+                />
+              );
+            })}
+            {plan.architecturalElements.map(renderElement)}
+            {floorItems.map(renderFurniture)}
+            {obstacleItems.map(renderFurniture)}
+          </Group>
+        </Layer>
+      </Stage>
+      <div className="canvas-hint">
+        Drag items to move, R to rotate, Delete to remove, scroll to zoom, drag empty space to pan
+      </div>
+      <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", gap: 4 }}>
+        <button aria-label="Zoom in" onClick={() => setView((v) => ({ ...v, scale: Math.min(2, v.scale * 1.2) }))}>+</button>
+        <button aria-label="Zoom out" onClick={() => setView((v) => ({ ...v, scale: Math.max(0.02, v.scale / 1.2) }))}>−</button>
+        <button onClick={fit}>Fit</button>
+      </div>
+    </div>
+  );
+}
