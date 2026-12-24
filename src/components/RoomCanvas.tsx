@@ -143,7 +143,7 @@ export function RoomCanvas({
   const [hoverWallId, setHoverWallId] = useState<string | null>(null);
   const [hoverVertexIdx, setHoverVertexIdx] = useState<number | null>(null);
   const vertexDragRef = useRef<{ basePlan: RoomPlan; from: Pt } | null>(null);
-  const wallDragRef = useRef<{ basePlan: RoomPlan; wallId: string; dx: number; dy: number } | null>(null);
+  const wallDragRef = useRef<{ basePlan: RoomPlan; wallId: string; startMm: Pt; dx: number; dy: number } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
   const displayPlan = useMemo(() => (liveWalls ? { ...plan, walls: liveWalls } : plan), [plan, liveWalls]);
@@ -667,17 +667,20 @@ export function RoomCanvas({
                   if (c) c.style.cursor = "";
                 }}
                 onDragStart={() => {
-                  wallDragRef.current = { basePlan: plan, wallId: w.wallId, dx: 0, dy: 0 };
+                  const p = stageRef.current?.getPointerPosition();
+                  if (!p) return;
+                  wallDragRef.current = { basePlan: plan, wallId: w.wallId, startMm: toMm(p), dx: 0, dy: 0 };
                   const c = stageRef.current?.container();
                   if (c) c.style.cursor = "grabbing";
                 }}
                 onDragMove={(e) => {
                   const drag = wallDragRef.current;
-                  if (!drag) return;
-                  const node = e.target;
-                  drag.dx += node.x();
-                  drag.dy += node.y();
-                  node.position({ x: 0, y: 0 });
+                  const p = stageRef.current?.getPointerPosition();
+                  if (!drag || !p) return;
+                  const cur = toMm(p);
+                  drag.dx = cur.x - drag.startMm.x;
+                  drag.dy = cur.y - drag.startMm.y;
+                  e.target.position({ x: 0, y: 0 });
                   setLiveWalls(moveWall(drag.basePlan, drag.wallId, Math.round(drag.dx), Math.round(drag.dy)));
                 }}
                 onDragEnd={(e) => {

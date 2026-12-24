@@ -629,7 +629,7 @@ button:active {
 
 .toasts {
   position: fixed;
-  top: 60px;
+  bottom: 116px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
