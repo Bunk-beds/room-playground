@@ -135,3 +135,54 @@ test.describe("CUJ 1: reshape the room", () => {
     expect(context.style).toMatch(/Scandinavian/i);
   });
 });
+
+test.describe("CUJ 2 and 3: catalog, collisions and AI review", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByLabel("Furniture catalog")).toBeVisible();
+  });
+
+  test("adds a custom desk and flags the overlap with a catalog item", async ({ page }) => {
+    // catalog items and custom items both drop at the room centroid,
+    // so the second one overlaps the first
+    await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await page.getByRole("button", { name: "+ Custom furniture" }).click();
+    await page.getByLabel("Label").fill("Test desk");
+    await page.getByLabel("Width (cm)").fill("120");
+    await page.getByLabel("Depth (cm)").fill("60");
+    await page.getByRole("button", { name: "Add to room" }).click();
+    await expect(page.getByText(/Selected: Test desk/i)).toBeVisible();
+    // deterministic findings list shows the overlap collision
+    await expect(page.getByText(/overlaps/i).first()).toBeVisible();
+  });
+
+  test("shows the mocked AI review report end to end", async ({ page }) => {
+    await page.route("**/api/analyze", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        json: {
+          engineVersion: "e2e/1.0",
+          degraded: false,
+          totalScore: 82,
+          breakdown: { ergonomics: 30, formSchool: 28, visualBalanceAi: 8, zoningAi: 9, styleAlignmentAi: 7 },
+          findings: [
+            {
+              ruleId: "ai.positive",
+              source: "ai",
+              severity: "positive",
+              title: "Balanced layout",
+              explanation: "Zones read clearly.",
+              affectedItemIds: [],
+            },
+          ],
+          recommendations: [{ priority: 1, action: "Add a rug", targetItemIds: [] }],
+        },
+      }),
+    );
+    await page.getByRole("button", { name: /Analyze layout/ }).click();
+    await expect(page.getByText("82").first()).toBeVisible();
+    await expect(page.getByText(/with AI review/)).toBeVisible();
+    await expect(page.getByText("Balanced layout")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add a rug/ })).toBeVisible();
+  });
+});
