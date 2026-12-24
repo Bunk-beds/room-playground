@@ -362,7 +362,7 @@ export function RoomCanvas({
     setCursor("grabbing");
   };
 
-  const onFurnDragMove = (node: Konva.Node) => {
+  const onFurnDragMove = (node: Konva.Node, shift: boolean) => {
     const d = xfDragRef.current;
     const p = pointerMm();
     if (!d || !p) return;
@@ -370,8 +370,10 @@ export function RoomCanvas({
     if (!item) return;
     const vx = p.x - item.xMm;
     const vy = p.y - item.yMm;
-    // badge orbits the item center; snapAngleDeg gives the 15° magnetic snap
-    const deg = normalizeDeg(snapAngleDeg((Math.atan2(vx, -vy) * 180) / Math.PI));
+    // badge orbits the item center; snapAngleDeg gives the 15° magnetic snap,
+    // unless Shift is held (fine mode: free 1° increments, no magnetic stick)
+    const raw = (Math.atan2(vx, -vy) * 180) / Math.PI;
+    const deg = normalizeDeg(shift ? raw : snapAngleDeg(raw));
     d.last = { rotationDeg: Math.round(deg) };
     setLiveTransform({ id: d.id, patch: d.last });
     node.position(d.anchor);
@@ -675,7 +677,7 @@ export function RoomCanvas({
               }}
               onDragMove={(e) => {
                 e.cancelBubble = true;
-                onFurnDragMove(e.target);
+                onFurnDragMove(e.target, e.evt.shiftKey);
               }}
               onDragEnd={(e) => {
                 e.cancelBubble = true;
