@@ -22,6 +22,15 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,
+    strictPort: true,
+    watch: { ignored: ["**/.worktrees/**"] },
+    proxy: {
+      "/api": "http://localhost:3001",
+    },
+  },
+  preview: {
+    port: 4173,
     proxy: {
       "/api": "http://localhost:3001",
     },

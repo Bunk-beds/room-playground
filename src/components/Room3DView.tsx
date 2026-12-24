@@ -55,6 +55,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
   const hostRef = useRef<HTMLDivElement>(null);
   const [ceilingMm, setCeilingMm] = useState(2400);
   const [resetTick, setResetTick] = useState(0);
+  const [webglError, setWebglError] = useState<string | null>(null);
 
   // Keep latest callbacks in refs so the Three.js scene doesn't tear down on prop changes
   const cbRef = useRef({ onSelect, onMoveCommit, snapEnabled });
@@ -96,7 +97,15 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const h = host.clientHeight || 600;
     const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch (err) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWebglError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    setWebglError(null);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h);
     renderer.shadowMap.enabled = true;
@@ -424,6 +433,14 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       renderer.dispose();
     };
   }, [plan, selectedId, dark, ceilingMm, resetTick]);
+
+  if (webglError)
+    return (
+      <div style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", textAlign: "center", padding: 24, fontFamily: "system-ui, sans-serif" }}>
+        <p>3D view needs WebGL, which isn&apos;t available here: {webglError}</p>
+        <p>Enable hardware acceleration or try a different browser to see the 3D view — the 2D planner keeps working.</p>
+      </div>
+    );
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
