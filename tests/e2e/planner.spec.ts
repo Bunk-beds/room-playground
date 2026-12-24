@@ -67,24 +67,10 @@ test.describe("tablet viewport", () => {
 async function mmToScreen(page: import("@playwright/test").Page, mmX: number, mmY: number) {
   const canvas = page.locator("canvas").first();
   const box = (await canvas.boundingBox())!;
-  const walls = await page.evaluate(() =>
-    window.__rpPlan!.walls.flatMap((w) => [
-      [w.startMm.x, w.startMm.y],
-      [w.endMm.x, w.endMm.y],
-    ]),
-  );
-  const xs = walls.map((p) => p[0]!);
-  const ys = walls.map((p) => p[1]!);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const scale = Math.min(box.width / (maxX - minX + 800), box.height / (maxY - minY + 800));
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
+  const view = await page.evaluate(() => window.__rpView!);
   return {
-    x: box.x + box.width / 2 + (mmX - centerX) * scale,
-    y: box.y + box.height / 2 + (mmY - centerY) * scale,
+    x: box.x + view.x + mmX * view.scale,
+    y: box.y + view.y + mmY * view.scale,
   };
 }
 

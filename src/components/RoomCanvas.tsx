@@ -111,6 +111,9 @@ export function RoomCanvas({
   const stageRef = useRef<Konva.Stage | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ scale: 0.1, x: 0, y: 0 });
+  useEffect(() => {
+    window.__rpView = view;
+  }, [view]);
   // round mm length that renders ~60-140px at the current zoom
   const scaleBarMm = useMemo(() => {
     // largest round distance that still fits the ~140px bar slot

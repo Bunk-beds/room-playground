@@ -343,5 +343,7 @@ declare global {
   interface Window {
     /** Live plan snapshot for e2e assertions (Konva canvas is not DOM-inspectable). */
     __rpPlan?: RoomPlan;
+    /** Live canvas transform for e2e coordinate math. */
+    __rpView?: { scale: number; x: number; y: number };
   }
 }
