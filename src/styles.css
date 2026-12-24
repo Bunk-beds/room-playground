@@ -411,8 +411,8 @@ textarea {
 
   /* keep the hint clear of the room and of the (wider) zoom/vertex controls */
   .canvas-hint {
-    bottom: 56px;
-    right: 8px;
+    /* desktop-only control hints; keeps the tablet canvas clear of the FAB */
+    display: none;
   }
 }
 /* --- Pedal-style shell: nav title, floating rails, add sheet, boards --- */

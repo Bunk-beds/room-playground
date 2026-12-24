@@ -135,7 +135,7 @@ export function RoomCanvas({
   const fit = useCallback(() => {
     const bw = bounds.maxX - bounds.minX || 1;
     const bh = bounds.maxY - bounds.minY || 1;
-    const pad = 400;
+    const pad = 520; // room for wall-length labels drawn outside the walls
     const scale = Math.min(size.w / (bw + pad * 2), size.h / (bh + pad * 2));
     setView({
       scale,
