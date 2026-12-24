@@ -30,6 +30,10 @@ function themeFromStorage(): "light" | "dark" {
 export default function App() {
   const { state, actions } = useRoomStore(useMemo(() => initialPlan(), []));
   const { plan, selectedId, showClearances } = state;
+  // Test hook: Konva renders to canvas, so e2e assertions read the live plan here.
+  useEffect(() => {
+    window.__rpPlan = plan;
+  }, [plan]);
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromStorage());
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showCustomModal, setShowCustomModal] = useState(false);
@@ -189,6 +193,7 @@ export default function App() {
           dark={theme === "dark"}
           onSelect={actions.select}
           onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+          onWallsChange={actions.setWalls}
           onStageReady={(stage) => {
             stageRef.current = stage;
           }}
@@ -218,4 +223,10 @@ export default function App() {
       )}
     </div>
   );
+}
+declare global {
+  interface Window {
+    /** Live plan snapshot for e2e assertions (Konva canvas is not DOM-inspectable). */
+    __rpPlan?: RoomPlan;
+  }
 }

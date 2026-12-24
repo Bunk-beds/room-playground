@@ -1,0 +1,91 @@
+import type { RoomPlan, RoomWall } from "@/types/room";
+import type { Pt } from "./geometry";
+
+/** Schema limits from RoomWallSchema; edits outside them would fail validation. */
+export const MIN_WALL_MM = 300;
+export const MAX_WALL_MM = 25000;
+
+const NEAR_MM = 0.5;
+const near = (a: Pt, b: Pt) => Math.abs(a.x - b.x) <= NEAR_MM && Math.abs(a.y - b.y) <= NEAR_MM;
+
+export function wallLengthMm(w: RoomWall): number {
+  return Math.round(Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y));
+}
+
+/** Unique polygon vertices (a vertex shared by two walls is listed once). */
+export function roomVertices(plan: RoomPlan): Pt[] {
+  const out: Pt[] = [];
+  for (const w of plan.walls) {
+    if (!out.some((p) => near(p, w.startMm))) out.push(w.startMm);
+  }
+  return out;
+}
+
+/** Move the wall's end point along its own direction to an exact length (start stays put). */
+export function setWallLength(plan: RoomPlan, wallId: string, lengthMm: number): RoomWall[] {
+  const len = Math.round(Math.min(MAX_WALL_MM, Math.max(MIN_WALL_MM, lengthMm)));
+  return plan.walls.map((w) => {
+    if (w.wallId !== wallId) return w;
+    const cur = wallLengthMm(w);
+    if (cur === 0 || cur === len) return w;
+    const t = len / cur;
+    return {
+      ...w,
+      endMm: {
+        x: Math.round(w.startMm.x + (w.endMm.x - w.startMm.x) * t),
+        y: Math.round(w.startMm.y + (w.endMm.y - w.startMm.y) * t),
+      },
+    };
+  });
+}
+
+/** Move a vertex to a new point; the neighbouring wall sharing that vertex
+ *  moves with it so the polygon stays closed. */
+export function moveVertex(plan: RoomPlan, from: Pt, to: Pt): RoomWall[] {
+  return plan.walls.map((w) => ({
+    ...w,
+    startMm: near(w.startMm, from) ? to : w.startMm,
+    endMm: near(w.endMm, from) ? to : w.endMm,
+  }));
+}
+
+/** Split a wall at the projected click point. Returns null when the point is
+ *  too close to an existing vertex or the wall is degenerate. */
+export function addVertexAt(plan: RoomPlan, wallId: string, point: Pt): RoomWall[] | null {
+  const idx = plan.walls.findIndex((w) => w.wallId === wallId);
+  if (idx < 0) return null;
+  const w = plan.walls[idx]!;
+  const dx = w.endMm.x - w.startMm.x;
+  const dy = w.endMm.y - w.startMm.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return null;
+  const t = ((point.x - w.startMm.x) * dx + (point.y - w.startMm.y) * dy) / len2;
+  if (t <= 0.08 || t >= 0.92) return null;
+  const cut: Pt = {
+    x: Math.round(w.startMm.x + dx * t),
+    y: Math.round(w.startMm.y + dy * t),
+  };
+  if (near(cut, w.startMm) || near(cut, w.endMm)) return null;
+  const second: RoomWall = {
+    wallId: `${w.wallId}-v${Date.now().toString(36)}`,
+    startMm: cut,
+    endMm: w.endMm,
+  };
+  const first: RoomWall = { ...w, endMm: cut };
+  return [...plan.walls.slice(0, idx), first, second, ...plan.walls.slice(idx + 1)];
+}
+
+/** Remove a shared vertex by merging the two walls that meet there into one.
+ *  Returns null when fewer than 3 walls remain or the point is not a shared vertex. */
+export function removeVertexAt(plan: RoomPlan, vertex: Pt): RoomWall[] | null {
+  if (plan.walls.length <= 3) return null;
+  const prev = plan.walls.find((w) => near(w.endMm, vertex));
+  const next = plan.walls.find((w) => near(w.startMm, vertex));
+  if (!prev || !next || prev.wallId === next.wallId) return null;
+  const merged: RoomWall = { wallId: next.wallId, startMm: prev.startMm, endMm: next.endMm };
+  return plan.walls.flatMap((w) => {
+    if (w.wallId === prev.wallId) return [];
+    if (w.wallId === next.wallId) return [merged];
+    return [w];
+  });
+}

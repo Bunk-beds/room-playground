@@ -1,5 +1,5 @@
 import { useCallback, useReducer } from "react";
-import type { PlacedFurniture, RoomContext, RoomPlan } from "@/types/room";
+import type { PlacedFurniture, RoomContext, RoomPlan, RoomWall } from "@/types/room";
 
 const HISTORY_LIMIT = 50;
 
@@ -130,6 +130,14 @@ export function useRoomStore(initialPlan: RoomPlan) {
     });
   }, []);
 
+  const setWalls = useCallback((walls: RoomWall[]) => {
+    dispatch({
+      type: "PATCH",
+      history: true,
+      patch: (plan) => ({ ...plan, walls }),
+    });
+  }, []);
+
   const setUnitsDisplay = useCallback((unitsDisplay: RoomPlan["unitsDisplay"]) => {
     dispatch({
       type: "PATCH",
@@ -152,6 +160,7 @@ export function useRoomStore(initialPlan: RoomPlan) {
       removeFurniture,
       setContext,
       setUnitsDisplay,
+      setWalls,
     },
   };
 }

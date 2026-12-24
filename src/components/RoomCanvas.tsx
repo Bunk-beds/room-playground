@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Stage, Layer, Group, Rect, Line, Text } from "react-konva";
+import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
 import type Konva from "konva";
-import type { PlacedFurniture, RoomPlan } from "@/types/room";
+import type { PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 import {
   doorSwingPolygon,
   pillarPolygon,
@@ -10,6 +10,8 @@ import {
   wallSpan,
   type Pt,
 } from "@/engine/geometry";
+import { addVertexAt, moveVertex, removeVertexAt, roomVertices, setWallLength } from "@/engine/wallEdit";
+import { displayToMm, formatDimension } from "@/engine/units";
 
 const PALETTES = {
   light: {
@@ -83,6 +85,7 @@ interface RoomCanvasProps {
   dark: boolean;
   onSelect: (id: string | null) => void;
   onMoveCommit: (id: string, x: number, y: number) => void;
+  onWallsChange: (walls: RoomWall[]) => void;
   onStageReady?: (stage: Konva.Stage | null) => void;
 }
 
@@ -97,12 +100,16 @@ export function RoomCanvas({
   dark,
   onSelect,
   onMoveCommit,
+  onWallsChange,
   onStageReady,
 }: RoomCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ scale: 0.1, x: 0, y: 0 });
+  const [editingWallId, setEditingWallId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [selectedVertex, setSelectedVertex] = useState<Pt | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
 
@@ -194,8 +201,57 @@ export function RoomCanvas({
   }, [onSelect]);
 
   const snap = (v: number) => (snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
-
   const centroid = roomCentroid(plan);
+
+  const toMm = (p: { x: number; y: number }): Pt => ({
+    x: (p.x - view.x) / view.scale,
+    y: (p.y - view.y) / view.scale,
+  });
+
+  const commitWallLength = () => {
+    if (!editingWallId) return;
+    const value = Number(editValue);
+    if (Number.isFinite(value) && value > 0) {
+      const mm = displayToMm(value, plan.unitsDisplay);
+      onWallsChange(setWallLength(plan, editingWallId, mm));
+    }
+    setEditingWallId(null);
+  };
+
+  const startLengthEdit = (wallId: string) => {
+    const w = plan.walls.find((x) => x.wallId === wallId);
+    if (!w) return;
+    const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
+    const inUnits = plan.unitsDisplay === "m" ? len / 1000 : plan.unitsDisplay === "cm" ? len / 10 : len / 25.4;
+    setEditValue(String(Math.round(inUnits * 10) / 10));
+    setEditingWallId(wallId);
+  };
+
+  const addVertexOnWall = (wallId: string) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return;
+    const walls = addVertexAt(plan, wallId, toMm(pointer));
+    if (walls) {
+      setSelectedVertex(null);
+      onWallsChange(walls);
+    }
+  };
+
+  const vertices = roomVertices(plan);
+  const selectedVertexLive = selectedVertex && vertices.some((v) => Math.abs(v.x - selectedVertex.x) <= 0.5 && Math.abs(v.y - selectedVertex.y) <= 0.5);
+
+  const editingWall = editingWallId ? plan.walls.find((w) => w.wallId === editingWallId) : undefined;
+  const editLabelPos = useMemo(() => {
+    if (!editingWall) return null;
+    const mid = { x: (editingWall.startMm.x + editingWall.endMm.x) / 2, y: (editingWall.startMm.y + editingWall.endMm.y) / 2 };
+    const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
+    const dl = Math.hypot(dir.x, dir.y) || 1;
+    const mm = { x: mid.x + (dir.x / dl) * 220, y: mid.y + (dir.y / dl) * 220 };
+    return { x: mm.x * view.scale + view.x, y: mm.y * view.scale + view.y };
+  }, [editingWall, centroid.x, centroid.y, view.scale, view.x, view.y]);
+
   const roomPoints = plan.walls.flatMap((w) => [w.startMm.x, w.startMm.y]);
   const floorItems = plan.furniture.filter((f) => f.layer === "floor");
   const obstacleItems = plan.furniture.filter((f) => f.layer === "obstacle");
@@ -315,6 +371,7 @@ export function RoomCanvas({
     // door
     const swing = doorSwingPolygon(plan, el);
     const hinge = el.hingeSide === "left" ? span.start : span.end;
+    const trackOffset = { x: span.normal.x * 80, y: span.normal.y * 80 };
     return (
       <Group key={el.id}>
         {/* gap in the wall */}
@@ -335,14 +392,29 @@ export function RoomCanvas({
             opacity={0.9}
           />
         )}
-        <Line
-          points={[hinge.x, hinge.y, span.end.x, span.end.y]}
-          stroke={pal.wall}
-          strokeWidth={40}
-          lineCap="round"
-        />
+        {el.doorType === "sliding" ? (
+          /* sliding leaf runs on a track parallel to the wall */
+          <Line
+            points={[
+              span.start.x + trackOffset.x,
+              span.start.y + trackOffset.y,
+              span.end.x + trackOffset.x,
+              span.end.y + trackOffset.y,
+            ]}
+            stroke={pal.wall}
+            strokeWidth={40}
+            lineCap="round"
+          />
+        ) : el.doorType === "opening" ? null : (
+          <Line
+            points={[hinge.x, hinge.y, span.end.x, span.end.y]}
+            stroke={pal.wall}
+            strokeWidth={40}
+            lineCap="round"
+          />
+        )}
         <Text
-          text={el.isPrimaryEntry ? "entry" : "door"}
+          text={el.isPrimaryEntry ? "entry" : el.doorType === "sliding" ? "sliding door" : "door"}
           x={(span.start.x + span.end.x) / 2 + span.normal.x * 220}
           y={(span.start.y + span.end.y) / 2 + span.normal.y * 220}
           fontSize={95}
@@ -380,6 +452,8 @@ export function RoomCanvas({
                 stroke={pal.wall}
                 strokeWidth={100}
                 lineCap="butt"
+                onDblClick={() => addVertexOnWall(w.wallId)}
+                onDoubleTap={() => addVertexOnWall(w.wallId)}
               />
             ))}
             {plan.walls.map((w) => {
@@ -390,16 +464,49 @@ export function RoomCanvas({
               return (
                 <Text
                   key={`${w.wallId}-label`}
-                  text={`${(len / 1000).toFixed(2)} m`}
+                  text={formatDimension(len, plan.unitsDisplay)}
                   x={mid.x + (dir.x / dl) * 220}
                   y={mid.y + (dir.y / dl) * 220}
                   fontSize={90}
-                  fill={pal.label}
+                  fill={editingWallId === w.wallId ? pal.select : pal.label}
                   align="center"
-                  listening={false}
+                  onClick={(e) => {
+                    e.cancelBubble = true;
+                    startLengthEdit(w.wallId);
+                  }}
+                  onTap={(e) => {
+                    e.cancelBubble = true;
+                    startLengthEdit(w.wallId);
+                  }}
                 />
               );
             })}
+            {vertices.map((v, i) => (
+              <Circle
+                key={`vertex-${i}`}
+                x={v.x}
+                y={v.y}
+                radius={55}
+                fill={selectedVertex && Math.abs(selectedVertex.x - v.x) <= 0.5 && Math.abs(selectedVertex.y - v.y) <= 0.5 ? pal.select : pal.roomFill}
+                stroke={pal.select}
+                strokeWidth={25}
+                opacity={0.9}
+                draggable
+                onClick={(e) => {
+                  e.cancelBubble = true;
+                  setSelectedVertex(v);
+                }}
+                onTap={(e) => {
+                  e.cancelBubble = true;
+                  setSelectedVertex(v);
+                }}
+                onDragEnd={(e) => {
+                  const node = e.target;
+                  setSelectedVertex(null);
+                  onWallsChange(moveVertex(plan, v, { x: snap(node.x()), y: snap(node.y()) }));
+                }}
+              />
+            ))}
             {plan.architecturalElements.map(renderElement)}
             {floorItems.map(renderFurniture)}
             {obstacleItems.map(renderFurniture)}
@@ -407,9 +514,46 @@ export function RoomCanvas({
         </Layer>
       </Stage>
       <div className="canvas-hint">
-        Drag items to move, R to rotate, Delete to remove, scroll to zoom, drag empty space to pan
+        Drag items to move, R to rotate, Delete to remove, scroll to zoom, drag empty space to pan. Click a wall
+        label to edit its length, double-click a wall to add a vertex, drag a vertex handle to reshape, click a
+        vertex then “Remove vertex” to merge walls.
       </div>
+      {editingWall && editLabelPos && (
+        <input
+          aria-label="Wall length"
+          autoFocus
+          type="number"
+          min={0}
+          step={plan.unitsDisplay === "m" ? 0.1 : 1}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitWallLength();
+            if (e.key === "Escape") setEditingWallId(null);
+          }}
+          onBlur={commitWallLength}
+          style={{
+            position: "absolute",
+            left: Math.max(0, editLabelPos.x - 48),
+            top: Math.max(0, editLabelPos.y - 14),
+            width: 96,
+            fontSize: 13,
+          }}
+        />
+      )}
       <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", gap: 4 }}>
+        {selectedVertexLive && (
+          <button
+            aria-label="Remove vertex"
+            onClick={() => {
+              const walls = removeVertexAt(plan, selectedVertex!);
+              setSelectedVertex(null);
+              if (walls) onWallsChange(walls);
+            }}
+          >
+            Remove vertex
+          </button>
+        )}
         <button aria-label="Zoom in" onClick={() => setView((v) => ({ ...v, scale: Math.min(2, v.scale * 1.2) }))}>+</button>
         <button aria-label="Zoom out" onClick={() => setView((v) => ({ ...v, scale: Math.max(0.02, v.scale / 1.2) }))}>−</button>
         <button onClick={fit}>Fit</button>
