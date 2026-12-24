@@ -4,6 +4,7 @@ import type { RoomPlan } from "@/types/room";
 import {
   addVertexAt,
   moveVertex,
+  moveWall,
   removeVertexAt,
   roomVertices,
   setWallLength,
@@ -131,5 +132,17 @@ describe("removeVertexAt", () => {
     };
     expect(removeVertexAt(triangle, { x: 4000, y: 0 })).toBeNull();
     expect(removeVertexAt(rectangle(), { x: 1234, y: 567 })).toBeNull();
+  });
+});
+
+describe("moveWall", () => {
+  it("translates a wall and stretches adjacent walls while keeping the polygon closed", () => {
+    const plan = rectangle();
+    const topId = plan.walls[0]!.wallId;
+    const walls = moveWall(plan, topId, 0, -500);
+    expect(walls[0]!.startMm).toEqual({ x: 0, y: -500 });
+    expect(walls[0]!.endMm).toEqual({ x: 4000, y: -500 });
+    expect(wallLengthMm(walls[1]!)).toBe(3500);
+    expectClosedChain({ ...plan, walls });
   });
 });

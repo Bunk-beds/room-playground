@@ -12,7 +12,7 @@ import {
   wallSpan,
   type Pt,
 } from "@/engine/geometry";
-import { addVertexAt, moveVertex, removeVertexAt, roomVertices, setWallLength } from "@/engine/wallEdit";
+import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength } from "@/engine/wallEdit";
 import { displayToMm, formatDimension } from "@/engine/units";
 
 const PALETTES = {
@@ -135,8 +135,15 @@ export function RoomCanvas({
   const [editingWallId, setEditingWallId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [selectedVertex, setSelectedVertex] = useState<Pt | null>(null);
+  const [liveWalls, setLiveWalls] = useState<RoomWall[] | null>(null);
+  const [liveItemPos, setLiveItemPos] = useState<{ id: string; xMm: number; yMm: number } | null>(null);
+  const [hoverWallId, setHoverWallId] = useState<string | null>(null);
+  const [hoverVertexIdx, setHoverVertexIdx] = useState<number | null>(null);
+  const vertexDragRef = useRef<{ basePlan: RoomPlan; from: Pt } | null>(null);
+  const wallDragRef = useRef<{ basePlan: RoomPlan; wallId: string; dx: number; dy: number } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pal = dark ? PALETTES.dark : PALETTES.light;
+  const displayPlan = useMemo(() => (liveWalls ? { ...plan, walls: liveWalls } : plan), [plan, liveWalls]);
 
   const bounds = useMemo(() => {
     const pts = plan.walls.flatMap((w) => [w.startMm, w.endMm]);
@@ -170,8 +177,9 @@ export function RoomCanvas({
     return () => ro.disconnect();
   }, []);
 
-  // Refit when the room geometry changes shape (preset switch), not on every edit.
-  const geomKey = plan.walls.map((w) => `${w.wallId}:${w.startMm.x},${w.startMm.y},${w.endMm.x},${w.endMm.y}`).join("|");
+  // Refit when the room topology changes (preset/board switch, add/remove vertex),
+  // not when dragging a wall or vertex — keeps the camera steady while reshaping.
+  const geomKey = plan.walls.map((w) => w.wallId).join("|");
   useEffect(() => {
     // Refitting the viewport when the room shape or container changes is a deliberate
     // sync of user-adjustable view state; it runs once per geometry change, not per edit.
@@ -226,7 +234,7 @@ export function RoomCanvas({
   }, [onSelect]);
 
   const snap = (v: number) => (snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
-  const centroid = roomCentroid(plan);
+  const centroid = roomCentroid(displayPlan);
 
   const toMm = (p: { x: number; y: number }): Pt => ({
     x: (p.x - view.x) / view.scale,
@@ -264,10 +272,10 @@ export function RoomCanvas({
     }
   };
 
-  const vertices = roomVertices(plan);
+  const vertices = roomVertices(displayPlan);
   const selectedVertexLive = selectedVertex && vertices.some((v) => Math.abs(v.x - selectedVertex.x) <= 0.5 && Math.abs(v.y - selectedVertex.y) <= 0.5);
 
-  const editingWall = editingWallId ? plan.walls.find((w) => w.wallId === editingWallId) : undefined;
+  const editingWall = editingWallId ? displayPlan.walls.find((w) => w.wallId === editingWallId) : undefined;
   const editLabelPos = useMemo(() => {
     if (!editingWall) return null;
     const mid = { x: (editingWall.startMm.x + editingWall.endMm.x) / 2, y: (editingWall.startMm.y + editingWall.endMm.y) / 2 };
@@ -277,7 +285,7 @@ export function RoomCanvas({
     return { x: mm.x * view.scale + view.x, y: mm.y * view.scale + view.y };
   }, [editingWall, centroid.x, centroid.y, view.scale, view.x, view.y]);
 
-  const roomPoints = plan.walls.flatMap((w) => [w.startMm.x, w.startMm.y]);
+  const roomPoints = displayPlan.walls.flatMap((w) => [w.startMm.x, w.startMm.y]);
   const floorItems = plan.furniture.filter((f) => f.layer === "floor");
   const obstacleItems = plan.furniture.filter((f) => f.layer === "obstacle");
 
@@ -320,10 +328,17 @@ export function RoomCanvas({
   const [hoverId, setHoverId] = useState<string | null>(null);
   const addedSeen = useRef<Set<string>>(new Set());
   const selectedItem = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
-  const wallGap = useMemo(() => (selectedItem ? nearestWallGap(plan, selectedItem) : null), [plan, selectedItem]);
+  const activeItem = useMemo(() => {
+    if (!selectedItem) return null;
+    if (liveItemPos && liveItemPos.id === selectedItem.instanceId) {
+      return { ...selectedItem, xMm: liveItemPos.xMm, yMm: liveItemPos.yMm };
+    }
+    return selectedItem;
+  }, [selectedItem, liveItemPos]);
+  const wallGap = useMemo(() => (activeItem ? nearestWallGap(displayPlan, activeItem) : null), [displayPlan, activeItem]);
   const obstacleGap = useMemo(
-    () => (selectedItem ? nearestObstacleGap(plan, selectedItem) : null),
-    [plan, selectedItem],
+    () => (activeItem ? nearestObstacleGap(displayPlan, activeItem) : null),
+    [displayPlan, activeItem],
   );
 
   const renderFurniture = (item: PlacedFurniture) => {
@@ -369,11 +384,22 @@ export function RoomCanvas({
           const c = stageRef.current?.container();
           if (c) c.style.cursor = "";
         }}
+        onDragStart={() => {
+          if (!selected) onSelect(item.instanceId);
+          const c = stageRef.current?.container();
+          if (c) c.style.cursor = "grabbing";
+        }}
+        onDragMove={(e) => {
+          setLiveItemPos({ id: item.instanceId, xMm: e.target.x(), yMm: e.target.y() });
+        }}
         onDragEnd={(e) => {
           const node = e.target;
+          const c = stageRef.current?.container();
+          if (c) c.style.cursor = "";
           const tx = snap(node.x());
           const ty = snap(node.y());
           if (Math.abs(tx - node.x()) < 1 && Math.abs(ty - node.y()) < 1) {
+            setLiveItemPos(null);
             onMoveCommit(item.instanceId, tx, ty);
             return;
           }
@@ -383,7 +409,10 @@ export function RoomCanvas({
             y: ty,
             duration: 0.14,
             easing: Konva.Easings.EaseOut,
-            onFinish: () => onMoveCommit(item.instanceId, tx, ty),
+            onFinish: () => {
+              setLiveItemPos(null);
+              onMoveCommit(item.instanceId, tx, ty);
+            },
           });
         }}
       >
@@ -458,10 +487,10 @@ export function RoomCanvas({
       if (!poly) return null;
       return <Line key={el.id} points={flat(poly)} closed fill={pal.pillar} stroke={pal.wall} strokeWidth={20} />;
     }
-    const span = wallSpan(plan, el);
+    const span = wallSpan(displayPlan, el);
     if (!span) return null;
     if (el.type === "radiator") {
-      const poly = radiatorPolygon(plan, el);
+      const poly = radiatorPolygon(displayPlan, el);
       if (!poly) return null;
       return (
         <Line key={el.id} points={flat(poly)} closed fill={pal.radiator} opacity={0.7} stroke={pal.wall} strokeWidth={15} />
@@ -489,7 +518,7 @@ export function RoomCanvas({
       );
     }
     // door
-    const swing = doorSwingPolygon(plan, el);
+    const swing = doorSwingPolygon(displayPlan, el);
     const hinge = el.hingeSide === "left" ? span.start : span.end;
     const trackOffset = { x: span.normal.x * 80, y: span.normal.y * 80 };
     return (
@@ -581,13 +610,13 @@ export function RoomCanvas({
             )}
             {/* skirting board: thin strip inside each wall */}
             <Group listening={false}>
-              {plan.walls.map((w) => {
+              {displayPlan.walls.map((w) => {
                 const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
                 if (len < 1) return null;
                 const u = { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
                 let n = { x: -u.y, y: u.x };
                 const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
-                if (!pointInRoom(plan, { x: mid.x + n.x * 100, y: mid.y + n.y * 100 })) n = { x: -n.x, y: -n.y };
+                if (!pointInRoom(displayPlan, { x: mid.x + n.x * 100, y: mid.y + n.y * 100 })) n = { x: -n.x, y: -n.y };
                 const d = 80;
                 return (
                   <Line
@@ -604,18 +633,56 @@ export function RoomCanvas({
                 );
               })}
             </Group>
-            {plan.walls.map((w) => (
+            {displayPlan.walls.map((w) => (
               <Line
                 key={w.wallId}
                 points={[w.startMm.x, w.startMm.y, w.endMm.x, w.endMm.y]}
-                stroke={pal.wall}
+                stroke={hoverWallId === w.wallId ? pal.select : pal.wall}
                 strokeWidth={100}
+                hitStrokeWidth={180}
                 lineCap="butt"
+                draggable
+                onMouseEnter={() => {
+                  setHoverWallId(w.wallId);
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "grab";
+                }}
+                onMouseLeave={() => {
+                  setHoverWallId((h) => (h === w.wallId ? null : h));
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "";
+                }}
+                onDragStart={() => {
+                  wallDragRef.current = { basePlan: plan, wallId: w.wallId, dx: 0, dy: 0 };
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "grabbing";
+                }}
+                onDragMove={(e) => {
+                  const drag = wallDragRef.current;
+                  if (!drag) return;
+                  const node = e.target;
+                  drag.dx += node.x();
+                  drag.dy += node.y();
+                  node.position({ x: 0, y: 0 });
+                  setLiveWalls(moveWall(drag.basePlan, drag.wallId, Math.round(drag.dx), Math.round(drag.dy)));
+                }}
+                onDragEnd={(e) => {
+                  const drag = wallDragRef.current;
+                  wallDragRef.current = null;
+                  e.target.position({ x: 0, y: 0 });
+                  setLiveWalls(null);
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "";
+                  if (!drag) return;
+                  const sdx = snap(drag.dx);
+                  const sdy = snap(drag.dy);
+                  if (sdx !== 0 || sdy !== 0) onWallsChange(moveWall(drag.basePlan, drag.wallId, sdx, sdy));
+                }}
                 onDblClick={() => addVertexOnWall(w.wallId)}
                 onDoubleTap={() => addVertexOnWall(w.wallId)}
               />
             ))}
-            {plan.walls.map((w) => {
+            {displayPlan.walls.map((w) => {
               const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
               const len = Math.round(Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y));
               const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
@@ -657,11 +724,23 @@ export function RoomCanvas({
                 x={v.x}
                 y={v.y}
                 radius={55}
+                scaleX={hoverVertexIdx === i ? 1.25 : 1}
+                scaleY={hoverVertexIdx === i ? 1.25 : 1}
                 fill={selectedVertex && Math.abs(selectedVertex.x - v.x) <= 0.5 && Math.abs(selectedVertex.y - v.y) <= 0.5 ? pal.select : pal.roomFill}
                 stroke={pal.select}
                 strokeWidth={25}
-                opacity={0.9}
+                opacity={0.95}
                 draggable
+                onMouseEnter={() => {
+                  setHoverVertexIdx(i);
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "grab";
+                }}
+                onMouseLeave={() => {
+                  setHoverVertexIdx((h) => (h === i ? null : h));
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "";
+                }}
                 onClick={(e) => {
                   e.cancelBubble = true;
                   setSelectedVertex(v);
@@ -670,10 +749,28 @@ export function RoomCanvas({
                   e.cancelBubble = true;
                   setSelectedVertex(v);
                 }}
-                onDragEnd={(e) => {
+                onDragStart={() => {
+                  vertexDragRef.current = { basePlan: plan, from: v };
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "grabbing";
+                }}
+                onDragMove={(e) => {
+                  const drag = vertexDragRef.current;
+                  if (!drag) return;
                   const node = e.target;
+                  setLiveWalls(moveVertex(drag.basePlan, drag.from, { x: Math.round(node.x()), y: Math.round(node.y()) }));
+                }}
+                onDragEnd={(e) => {
+                  const drag = vertexDragRef.current;
+                  vertexDragRef.current = null;
+                  const node = e.target;
+                  const c = stageRef.current?.container();
+                  if (c) c.style.cursor = "";
                   setSelectedVertex(null);
-                  onWallsChange(moveVertex(plan, v, { x: snap(node.x()), y: snap(node.y()) }));
+                  setLiveWalls(null);
+                  const base = drag?.basePlan ?? plan;
+                  const from = drag?.from ?? v;
+                  onWallsChange(moveVertex(base, from, { x: snap(node.x()), y: snap(node.y()) }));
                 }}
               />
             ))}

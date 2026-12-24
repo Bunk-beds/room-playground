@@ -49,6 +49,22 @@ export function moveVertex(plan: RoomPlan, from: Pt, to: Pt): RoomWall[] {
   }));
 }
 
+/** Translate an entire wall by (dx, dy); both adjacent walls stretch/shrink
+ *  with its endpoints so the room polygon stays closed. */
+export function moveWall(plan: RoomPlan, wallId: string, dx: number, dy: number): RoomWall[] {
+  const target = plan.walls.find((w) => w.wallId === wallId);
+  if (!target || (dx === 0 && dy === 0)) return plan.walls;
+  const s = target.startMm;
+  const e = target.endMm;
+  const shift = (p: Pt): Pt =>
+    near(p, s) || near(p, e) ? { x: Math.round(p.x + dx), y: Math.round(p.y + dy) } : p;
+  return plan.walls.map((w) => ({
+    ...w,
+    startMm: shift(w.startMm),
+    endMm: shift(w.endMm),
+  }));
+}
+
 /** Split a wall at the projected click point. Returns null when the point is
  *  too close to an existing vertex or the wall is degenerate. */
 export function addVertexAt(plan: RoomPlan, wallId: string, point: Pt): RoomWall[] | null {
