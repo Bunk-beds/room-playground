@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { DESIGN_DEFAULTS, type FurnitureCategory, type RoomPlan } from "@/types/room";
+import type { FurnitureCategory, RoomPlan } from "@/types/room";
 import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { wallSpan } from "@/engine/geometry";
 import { formatDimension } from "@/engine/units";
@@ -38,8 +38,10 @@ const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
 const GLASS_STYLE: Record<"clear" | "tinted" | "frosted", { color: number; opacity: number; roughness: number }> = {
   clear: { color: 0xdfe9f0, opacity: 0.15, roughness: 0.05 },
-  tinted: { color: 0x7fb2d9, opacity: 0.4, roughness: 0.1 },
-  frosted: { color: 0xffffff, opacity: 0.65, roughness: 0.95 },
+  // Dark grey-green, near-opaque: reads as darkened colored glass, not pale haze.
+  tinted: { color: 0x2f5245, opacity: 0.88, roughness: 0.12 },
+  // Pale, near-solid: opaque blurred translucency, light against the tint.
+  frosted: { color: 0xeef2f2, opacity: 0.95, roughness: 1 },
 };
 
 export interface Room3DViewProps {
@@ -81,7 +83,19 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(dark ? 0x1c1b18 : 0xf4f2ee);
 
-    const design = plan.design ?? DESIGN_DEFAULTS;
+    // No design key → theme palette (mirror RoomCanvas); user colors win when present.
+    const design = plan.design;
+    const pal = dark
+      ? { floor: "#2a2823", wall: "#c9c4b8", window: "#7fb2d9" }
+      : { floor: "#ffffff", wall: "#3d3a33", window: "#5b8db8" };
+    const floorColor = design?.floorColor ?? pal.floor;
+    const wallColor = design?.wallColor ?? pal.wall;
+    const windowFrameColor = design?.windowFrame ?? pal.window;
+    const doorColor = design?.doorColor ?? pal.wall;
+    const accentColor = design?.accentColor ?? wallColor;
+    const wallPattern = design?.wallPattern ?? "plain";
+    const floorPattern = design?.floorPattern ?? "plain";
+    const windowGlass = design?.windowGlass ?? "clear";
     const usedTexKeys = new Set<string>();
     const getDesignTex = (key: string, make: () => THREE.CanvasTexture) => {
       usedTexKeys.add(key);
@@ -154,14 +168,12 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       shape.closePath();
       const floorGeo = new THREE.ShapeGeometry(shape);
       const floorTex =
-        design.floorPattern === "plain"
+        floorPattern === "plain"
           ? null
-          : getDesignTex(`floor:${design.floorPattern}:${design.floorColor}`, () =>
-              floorTexture(design.floorPattern, design.floorColor),
-            );
+          : getDesignTex(`floor:${floorPattern}:${floorColor}`, () => floorTexture(floorPattern, floorColor));
       const floorMat = new THREE.MeshStandardMaterial({
         // pattern textures bake in floorColor; plain floor tints via material color
-        color: floorTex ? 0xffffff : design.floorColor,
+        color: floorTex ? 0xffffff : floorColor,
         map: floorTex,
         roughness: 0.9,
         side: THREE.DoubleSide,
@@ -176,16 +188,12 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const wallH = ceilingMm / M;
     const wallThick = 0.09;
     const wallTex =
-      design.wallPattern === "plain"
+      wallPattern === "plain"
         ? null
-        : getDesignTex(`wall:${design.wallPattern}:${design.wallColor}`, () =>
-            wallTexture(design.wallPattern, design.wallColor),
-          );
+        : getDesignTex(`wall:${wallPattern}:${wallColor}`, () => wallTexture(wallPattern, wallColor));
     const accentTex =
-      design.accentWallId && wallTex
-        ? getDesignTex(`wall:${design.wallPattern}:${design.accentColor}`, () =>
-            wallTexture(design.wallPattern, design.accentColor),
-          )
+      design?.accentWallId && wallTex
+        ? getDesignTex(`wall:${wallPattern}:${accentColor}`, () => wallTexture(wallPattern, accentColor))
         : null;
     const wallEdgeMat = new THREE.LineBasicMaterial({ color: dark ? 0x8c867a : 0x6d675c });
 
@@ -194,7 +202,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const dz = (wl.endMm.y - wl.startMm.y) / M;
       const len = Math.hypot(dx, dz);
       if (len < 0.05) continue;
-      const isAccent = design.accentWallId === wl.wallId;
+      const isAccent = design?.accentWallId === wl.wallId;
       const tex = isAccent && accentTex ? accentTex : wallTex;
       const geo = new THREE.BoxGeometry(len, wallH, wallThick);
       if (tex) {
@@ -208,7 +216,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const mesh = new THREE.Mesh(
         geo,
         new THREE.MeshStandardMaterial({
-          color: tex ? 0xffffff : isAccent ? design.accentColor : design.wallColor,
+          color: tex ? 0xffffff : isAccent ? accentColor : wallColor,
           map: tex,
           roughness: 0.85,
           transparent: true,
@@ -255,8 +263,8 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
 
       if (el.type === "window") {
         // Frame (rails + stiles), glass pane, and mullion bars in a wall-local group
-        const frameMat = new THREE.MeshStandardMaterial({ color: design.windowFrame, roughness: 0.6 });
-        const glass = GLASS_STYLE[design.windowGlass];
+        const frameMat = new THREE.MeshStandardMaterial({ color: windowFrameColor, roughness: 0.6 });
+        const glass = GLASS_STYLE[windowGlass];
         const innerL = Math.max(0.02, len - 0.14);
         const innerH = Math.max(0.02, hEl - 0.14);
         const g = new THREE.Group();
@@ -271,13 +279,15 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         addBox(len, 0.07, 0.1, 0, -(hEl / 2 - 0.035), 0, frameMat);
         addBox(0.07, innerH, 0.1, -(len / 2 - 0.035), 0, 0, frameMat);
         addBox(0.07, innerH, 0.1, len / 2 - 0.035, 0, 0, frameMat);
+        // Glass/mullions sit just proud of the wall box front face (0.045),
+        // else the wall's depth-write hides the pane entirely.
         addBox(
           innerL,
           innerH,
           0.02,
           0,
           0,
-          0,
+          0.05,
           new THREE.MeshStandardMaterial({
             color: glass.color,
             transparent: true,
@@ -285,19 +295,19 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
             roughness: glass.roughness,
           }),
         );
-        if (design.windowMullions >= 1) {
-          addBox(innerL, 0.03, 0.04, 0, 0, 0.01, frameMat);
-          addBox(0.03, innerH, 0.04, 0, 0, 0.01, frameMat);
+        if ((design?.windowMullions ?? 1) >= 1) {
+          addBox(innerL, 0.03, 0.04, 0, 0, 0.05, frameMat);
+          addBox(0.03, innerH, 0.04, 0, 0, 0.05, frameMat);
         }
-        if (design.windowMullions === 2) {
-          addBox(0.03, innerH, 0.04, -innerL / 4, 0, 0.01, frameMat);
-          addBox(0.03, innerH, 0.04, innerL / 4, 0, 0.01, frameMat);
+        if (design?.windowMullions === 2) {
+          addBox(0.03, innerH, 0.04, -innerL / 4, 0, 0.05, frameMat);
+          addBox(0.03, innerH, 0.04, innerL / 4, 0, 0.05, frameMat);
         }
         scene.add(g);
         continue;
       }
 
-      const color = el.type === "radiator" ? 0xc98a7d : design.doorColor;
+      const color = el.type === "radiator" ? 0xc98a7d : doorColor;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, hEl, el.type === "radiator" ? 0.14 : 0.12),
         new THREE.MeshStandardMaterial({ color, roughness: 0.5 }),
