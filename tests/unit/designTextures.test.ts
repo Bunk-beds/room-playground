@@ -4,13 +4,16 @@ import { floorTexture, wallTexture } from "@/engine/designTextures";
 
 // Stub the canvas 2D context and count draw calls per method.
 function stubContext() {
-  const calls: Record<string, number> = {};
+  const calls: Record<string, number> & { sets: Record<string, unknown[]> } = { sets: {} } as never;
   const ctx = new Proxy({} as CanvasRenderingContext2D, {
     get: (_t, prop: string) => () => {
       calls[prop] = (calls[prop] ?? 0) + 1;
       return undefined;
     },
-    set: () => true,
+    set: (_t, prop: string, value: unknown) => {
+      (calls.sets[prop] ??= []).push(value);
+      return true;
+    },
   });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
   return calls;
@@ -56,10 +59,13 @@ describe("floorTexture", () => {
     expect(calls.stroke).toBeUndefined();
   });
 
-  it("wood draws horizontal grain strokes", () => {
+  it("wood draws high-contrast plank bands and bold grain", () => {
     const calls = stubContext();
     floorTexture("wood", "#a98f6f");
-    expect(calls.stroke).toBeGreaterThan(10);
+    expect(calls.stroke).toBeGreaterThanOrEqual(30); // 24 grain + 5 seams + 4 butt joints
+    expect(calls.fillRect).toBeGreaterThanOrEqual(5); // base fill + 4 plank bands
+    expect(new Set(calls.sets.fillStyle).size).toBeGreaterThanOrEqual(3); // base + 2 band shades
+    expect(new Set(calls.sets.strokeStyle).size).toBeGreaterThanOrEqual(3); // 2 grain + seam shades
   });
 
   it("tile draws grid lines", () => {

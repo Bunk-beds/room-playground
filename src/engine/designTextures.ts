@@ -51,22 +51,37 @@ function drawFloor(ctx: CanvasRenderingContext2D, pattern: Design["floorPattern"
   ctx.fillRect(0, 0, SIZE, SIZE);
   if (pattern === "plain") return;
   if (pattern === "wood") {
-    // horizontal grain strokes + plank seams
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 12; i++) {
-      ctx.strokeStyle = shade(color, i % 2 === 0 ? -22 : -10);
-      const y = 10 + i * 21;
+    // Plank bands (floor UV spans the whole room, so keep planks coarse and
+    // high-contrast so grain reads at gameplay distance), bold wavy grain,
+    // dark seams + staggered butt joints.
+    const PLANK = SIZE / 4;
+    for (let p = 0; p < 4; p++) {
+      ctx.fillStyle = shade(color, p % 2 === 0 ? -28 : 14);
+      ctx.fillRect(0, p * PLANK, SIZE, PLANK);
+    }
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 24; i++) {
+      ctx.strokeStyle = shade(color, i % 2 === 0 ? -62 : -38);
+      const y = Math.floor(i / 6) * PLANK + 8 + (i % 6) * 9 + ((i * 7) % 3) - 1;
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(SIZE, y + (i % 3) - 1);
+      ctx.lineTo(SIZE / 2, y + ((i % 3) - 1) * 3);
+      ctx.lineTo(SIZE, y + (((i + 1) % 3) - 1) * 3);
       ctx.stroke();
     }
-    ctx.strokeStyle = shade(color, -35);
-    ctx.lineWidth = 3;
-    for (let y = 0; y < SIZE; y += 85) {
+    ctx.strokeStyle = shade(color, -78);
+    ctx.lineWidth = 5;
+    for (let y = 0; y <= SIZE; y += PLANK) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(SIZE, y);
+      ctx.stroke();
+    }
+    for (let p = 0; p < 4; p++) {
+      const x = ((p * 97 + 53) % (SIZE - 20)) + 10;
+      ctx.beginPath();
+      ctx.moveTo(x, p * PLANK);
+      ctx.lineTo(x, (p + 1) * PLANK);
       ctx.stroke();
     }
   } else if (pattern === "tile") {
