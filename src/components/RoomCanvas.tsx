@@ -1177,8 +1177,9 @@ export function RoomCanvas({
                 (() => {
                   const { g, color, key } = entry;
                   const text = formatDimension(Math.round(g.distanceMm), plan.unitsDisplay);
-                  const fs = 110;
-                  const pw = text.length * fs * 0.62 + 70;
+                  const fs = 95;
+                  const pw = text.length * fs * 0.62 + 56;
+                  const ph = fs * 1.5;
                   const mx = (g.from.x + g.to.x) / 2;
                   const my = (g.from.y + g.to.y) / 2;
                   return (
@@ -1193,15 +1194,26 @@ export function RoomCanvas({
                       <Group x={mx} y={my}>
                         <Rect
                           x={-pw / 2}
-                          y={-fs * 0.95}
+                          y={-ph / 2}
                           width={pw}
-                          height={fs * 1.9}
-                          cornerRadius={fs * 0.55}
+                          height={ph}
+                          cornerRadius={ph / 2}
                           fill={pal.pill}
                           stroke={color}
-                          strokeWidth={8}
+                          // 1.5 screen px at any zoom
+                          strokeWidth={1.5 / view.scale}
                         />
-                        <Text text={text} x={-pw / 2 + 35} y={0} verticalAlign="middle" fontSize={fs} fill={pal.ink} />
+                        <Text
+                          text={text}
+                          x={-pw / 2}
+                          y={-ph / 2}
+                          width={pw}
+                          height={ph}
+                          align="center"
+                          verticalAlign="middle"
+                          fontSize={fs}
+                          fill={pal.ink}
+                        />
                       </Group>
                     </Group>
                   );
