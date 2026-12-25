@@ -1,41 +1,52 @@
+/* Studio design tokens: one warm neutral base, one teal accent, semantic status.
+   Every surface below reads from these so light/dark stay cohesive by construction. */
 :root {
   color-scheme: light;
-  --bg: #f4f2ee;
-  --surface: #ffffff;
-  --surface-2: #eceae4;
-  --ink: #23211c;
-  --muted: #6d675c;
-  --border: #d8d4cb;
+  --bg: #f2efe9;
+  --surface: #fbfaf7;
+  --surface-2: #edeae2;
+  --ink: #262219;
+  --muted: #6b6557;
+  --border: #d9d4c8;
   --accent: #0f6b5c;
   --accent-ink: #ffffff;
   --danger: #b3402e;
   --warn: #9a6b12;
   --ok: #2e7d4f;
-  --canvas-bg: #fbfaf7;
+  --canvas-bg: #f7f5f0;
   --wall: #3d3a33;
   --select: #0f6b5c;
   --collision: #b3402e;
-  --shadow: 0 1px 3px rgb(35 33 28 / 0.12);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.06);
+  --shadow-lg: 0 16px 48px rgb(38 34 25 / 0.22);
+  --shadow: 0 2px 10px rgb(38 34 25 / 0.14);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1c1b18;
-  --surface: #26241f;
-  --surface-2: #322f29;
-  --ink: #ece9e1;
-  --muted: #a09a8d;
-  --border: #403c34;
+  --bg: #191712;
+  --surface: #221f18;
+  --surface-2: #2d2a21;
+  --ink: #ece8dd;
+  --muted: #a29b8a;
+  --border: #3b372c;
   --accent: #3fa492;
-  --accent-ink: #10201d;
+  --accent-ink: #0c1f1b;
   --danger: #e0705c;
   --warn: #d3a44a;
   --ok: #6fbf8f;
-  --canvas-bg: #201e1a;
+  --canvas-bg: #161512;
   --wall: #c9c4b8;
   --select: #3fa492;
   --collision: #e0705c;
-  --shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5);
+  --shadow: 0 2px 10px rgb(0 0 0 / 0.4);
 }
 
 * {
@@ -53,8 +64,10 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -69,8 +82,10 @@ button {
   cursor: pointer;
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 button:hover {
@@ -91,23 +106,25 @@ button:hover {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 button.primary {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+  font-weight: 600;
 }
 
-button.primary:hover {
+button.primary:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
@@ -131,20 +148,44 @@ button[aria-pressed="true"] {
   grid-area: toolbar;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
 .toolbar .brand {
-  font-weight: 650;
-  margin-right: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-right: 6px;
 }
 
 .toolbar .spacer {
   flex: 1;
+}
+
+/* Ghost title input: reads as the board name until you touch it. */
+.nav-title {
+  flex: 0 1 260px;
+  min-width: 120px;
+  padding: 6px 10px;
+  font-weight: 600;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.nav-title:hover {
+  background: var(--surface-2);
+}
+
+.nav-title:focus {
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .catalog {
@@ -177,26 +218,27 @@ button[aria-pressed="true"] {
   border-bottom: 1px solid var(--border);
 }
 
-.panel h2 {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin: 0 0 8px;
-}
-
-/* Design panel: collapsible header styled like a panel h2, swatch rows, chips */
+/* Section headers: 13px semibold, sentence case. Micro-labels (below) are the
+   11px uppercase tier; hierarchy comes from weight and spacing, not decoration. */
+.panel-details > summary,
 .design-details > summary {
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink);
   cursor: pointer;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.panel-details:not([open]) > summary,
+.design-details:not([open]) > summary {
+  margin-bottom: 0;
 }
 
 .design-label {
-  font-size: 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
@@ -204,15 +246,16 @@ button[aria-pressed="true"] {
 .design-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .design-swatch {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 /* inline background wins over the global aria-pressed accent fill, so the
@@ -224,6 +267,8 @@ button[aria-pressed="true"] {
 
 .design-chips button {
   min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
   text-transform: capitalize;
 }
 
@@ -233,7 +278,7 @@ button[aria-pressed="true"] {
 
 /* quick-add buttons in the Doors & windows panel; tight so "+ Radiator" fits */
 .quick-add {
-  padding: 5px 4px;
+  padding: 5px 10px;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -241,12 +286,15 @@ button[aria-pressed="true"] {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 5px;
+  margin-bottom: 8px;
 }
 
 .field label {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
@@ -254,9 +302,9 @@ button[aria-pressed="true"] {
 .field select,
 .field textarea {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 8px;
-  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -265,10 +313,10 @@ button[aria-pressed="true"] {
 input,
 select,
 textarea {
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
 }
 
@@ -278,9 +326,9 @@ textarea {
 }
 
 .catalog-filters {
-  padding: 10px;
+  padding: 12px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -297,7 +345,7 @@ textarea {
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
-  padding: 8px 10px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -308,7 +356,7 @@ textarea {
 }
 
 .catalog-item .name {
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .catalog-item .meta {
@@ -317,24 +365,26 @@ textarea {
 }
 
 .score-big {
-  font-size: 40px;
+  font-size: 36px;
   font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .score-row {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .bar {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--surface-2);
   overflow: hidden;
-  margin: 2px 0 8px;
+  margin: 4px 0 10px;
 }
 
 .bar > div {
@@ -342,12 +392,13 @@ textarea {
   background: var(--accent);
 }
 
+/* Severity stripe carries real state (critical/warning/positive), not decoration. */
 .finding {
   border-left: 3px solid var(--border);
-  padding: 6px 8px;
-  margin-bottom: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
   background: var(--surface-2);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .finding.critical {
@@ -374,7 +425,7 @@ textarea {
 
 .notice {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--border);
   font-size: 12px;
@@ -394,24 +445,26 @@ textarea {
 
 .modal {
   background: var(--surface);
-  border-radius: 10px;
-  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   overflow-y: auto;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 .modal h2 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 16px;
+  font-weight: 650;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .row {
@@ -433,7 +486,7 @@ textarea {
   width: 100%;
   text-align: left;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   padding: 8px 10px;
   margin-bottom: 6px;
@@ -452,7 +505,7 @@ textarea {
   color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
   pointer-events: none;
 }
@@ -481,39 +534,61 @@ textarea {
 }
 /* --- Pedal-style shell: nav title, floating rails, add sheet, boards --- */
 
-.nav-title {
-  flex: 0 1 260px;
-  min-width: 120px;
-  padding: 5px 8px;
-  font-weight: 600;
+/* Floating rails: one quiet container per side, borderless buttons inside,
+   elevation from a single soft shadow. */
+/* Floating canvas controls: translucent surface + blur (spec: Architectural
+   Drafting Studio). Dose is capped to the four floating canvas controls. */
+.rail,
+.selection-bar,
+.scale-bar {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .rail {
   position: absolute;
-  top: 10px;
+  top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   z-index: 20;
 }
 
 .rail-left {
-  left: 10px;
+  left: 12px;
 }
 
 .rail-right {
-  right: 10px;
+  right: 12px;
 }
 
 .rail button {
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 7px 12px;
+  font-size: 13px;
   white-space: nowrap;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+}
+
+.rail button:hover {
+  background: var(--surface-2);
+}
+
+.rail button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rail button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .add-fab {
@@ -524,16 +599,19 @@ textarea {
   transform: translateX(-50%);
   z-index: 20;
   padding: 10px 22px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--accent-ink);
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-color: var(--accent);
   border-radius: 999px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-md);
 }
 
 .add-fab:hover {
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 92%, transparent);
   filter: brightness(1.08);
 }
 
@@ -555,8 +633,8 @@ textarea {
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   z-index: 41;
   overflow: hidden;
 }
@@ -602,7 +680,7 @@ textarea {
   border: none;
   background: transparent;
   padding: 4px 2px;
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .board-date {
@@ -611,7 +689,7 @@ textarea {
 
 .scale-bar {
   position: absolute;
-  right: 10px;
+  right: 12px;
   bottom: 52px;
   display: flex;
   align-items: center;
@@ -620,7 +698,7 @@ textarea {
   color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 3px 8px;
   pointer-events: none;
 }
@@ -671,10 +749,28 @@ button:active {
   animation: rp-sheet 0.2s ease-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-backdrop > *:first-child,
+  .sheet,
+  .toast {
+    animation: none;
+  }
+  button,
+  .add-fab {
+    transition: none;
+  }
+}
+
 .nav-stats {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
 }
 
 .empty-hint {
@@ -683,11 +779,11 @@ button:active {
   left: 50%;
   transform: translate(-50%, -50%);
   padding: 10px 16px;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
   background: var(--surface);
   border: 1px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   pointer-events: none;
 }
 
@@ -709,7 +805,7 @@ button:active {
   color: var(--bg);
   background: var(--ink);
   border-radius: 999px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-md);
   animation: rp-toast 0.18s ease-out;
 }
 
@@ -738,9 +834,10 @@ button:active {
   min-width: 0;
 }
 
+/* One line at 1440: compact controls, no wrapping needed at desktop widths. */
 .selection-bar {
   position: absolute;
-  top: 12px;
+  top: 14px;
   left: 0;
   right: 0;
   margin-inline: auto;
@@ -749,14 +846,25 @@ button:active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: calc(100% - 260px);
-  padding: 6px 10px;
+  padding: 8px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   font-size: 13px;
+}
+
+.selection-bar button {
+  padding: 0 12px;
+}
+
+/* Delete is destructive: danger feedback on hover, still a quiet control at rest. */
+.selection-bar button[aria-label="Delete item"]:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 }
 
 .iso-controls {
@@ -770,5 +878,6 @@ button:active {
   padding: 6px 10px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
 }

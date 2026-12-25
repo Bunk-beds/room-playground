@@ -12,7 +12,8 @@ export function RoomContextPanel({ plan, onPreset, onContext, onUnits }: RoomCon
   const { context } = plan;
   return (
     <section className="panel" aria-label="Room context">
-      <h2>Room</h2>
+      <details className="panel-details" open>
+      <summary>Room</summary>
       <div className="field">
         <label htmlFor="rp-preset">Room shape preset</label>
         <select
@@ -81,6 +82,7 @@ export function RoomContextPanel({ plan, onPreset, onContext, onUnits }: RoomCon
           <option value="ft_in">Feet and inches</option>
         </select>
       </div>
+      </details>
     </section>
   );
 }

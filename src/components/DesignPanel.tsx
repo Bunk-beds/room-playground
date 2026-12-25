@@ -48,7 +48,7 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
   const design = plan.design ?? DESIGN_DEFAULTS;
   return (
     <section className="panel" aria-label="Design">
-      <details className="design-details">
+      <details className="design-details" open>
         <summary>Design</summary>
         <div className="field">
           <span className="design-label" id="dp-wall-color">Wall color</span>
