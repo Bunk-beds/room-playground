@@ -24,7 +24,7 @@ async function expectOrbit(page: Page, fx: number, fy: number, label: string) {
 test.describe("3D camera orbit", () => {
   test("dragging empty 3D space orbits the camera", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Toggle 3D perspective view" }).click();
+    await page.getByRole("button", { name: "3D View" }).click();
     await expect(page.locator('div[aria-label="3D Three.js room view"] canvas')).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
     await expectOrbit(page, 0.25, 0.25, "empty-space orbit");
@@ -35,7 +35,7 @@ test.describe("3D camera orbit", () => {
     await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: /MALM bed/i }).first().click();
     await page.getByRole("button", { name: "Close catalog" }).click();
-    await page.getByRole("button", { name: "Toggle 3D perspective view" }).click();
+    await page.getByRole("button", { name: "3D View" }).click();
     await expect(page.locator('div[aria-label="3D Three.js room view"] canvas')).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
     await dragOnCanvas(page, 0.5, 0.5); // grab furniture (select / move) first
