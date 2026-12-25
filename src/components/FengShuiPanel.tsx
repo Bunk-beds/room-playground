@@ -48,7 +48,8 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
 
   return (
     <section className="panel" aria-label="Feng Shui and ergonomics score">
-      <h2>Layout score</h2>
+      <details className="panel-details" open>
+      <summary>Layout Score</summary>
       <div className="score-row">
         <span className="score-big">{report ? report.totalScore : deterministicTotal}</span>
         <span className="small">
@@ -96,6 +97,7 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
       <p className="small" style={{ marginTop: 8 }}>
         Scores are guidance, not a substitute for professional advice. Share links warn above {URL_HASH_WARN_CHARS} characters.
       </p>
+      </details>
     </section>
   );
 }

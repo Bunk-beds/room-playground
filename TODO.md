@@ -4,7 +4,7 @@
 > New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
 > Design decisions below are locked unless the user changes them — don't re-litigate.
 
-**Last updated:** 2026-12-24 · **main:** `570dcf9` · **origin:** synced
+**Last updated:** 2026-12-25 · **main:** see `git log` (living doc — SHAs drift)
 
 ---
 
@@ -24,12 +24,13 @@
 - **Ponytail audit cleanup** (merged): #4 wallLengthMm imported from wallEdit instead of 2 local defs + 3 inline hypot copies; #3 dead `saveDraftToLocalStorage`/`loadDraftFromLocalStorage` pair + App first-run fallback read + dead tests removed (boards autosave is the only storage path; first run = fresh rectangle room); #2 shared `farthestEdgeMidpoint` + `doorWallPoint` helpers in fengShuiRules; #5 speculative `manualChunks` dropped (Rollup auto-split; three chunk still lazy); #1 four snap loops collapsed into one axis-generic `bestSnap` helper (differential-fuzz verified vs original).
 - **3D**: lazy-loaded Three.js view — OrbitControls camera, ceiling slider, reset camera, raycasted furniture drag-to-move committing to 2D plan, real heights.
 - **Design track (V1)**: `plan.design` schema (wall color/pattern/accent wall+color, floor color/pattern, window frame/glass/mullions, door color), backward-compatible (`.optional()` + per-field defaults), DesignPanel UI, 2D canvas colors, 3D procedural materials (stripe/dot/panel walls, wood/tile/concrete floors, glass styles), dark-mode theme-palette fallback for untouched plans.
+- **UI overhaul (task-21, 61047ef)**: architectural-drafting-studio look — warm paper palette + single teal accent, translucent blurred floating rails, 48px nav with joined-pill segmented 2D/3D control and Share/Export moved into nav (right rail = Undo/Redo), inspector as collapsible spec-titled cards (Room Context / Design & Materials / Doors & Windows / Layout Score), tabular-nums dimensions/angles/scores, SelectionBar danger-hover Delete; all aria-labels and e2e selectors preserved.
 - **Tests**: 180 unit (16 files, ≥85% coverage gate on engine+api), 25 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets), lint 0 errors, tsc clean.
 - **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core removed; @testing-library/react still flagged in backlog #9).
 
 ## In progress
 
-(none)
+- **task-20 (Glimmer, .worktrees/fix-3d-camera)**: fix broken 3D camera click-and-drag orbit + permanent mouse-drag e2e; unblocked after task-18 merge.
 
 ## Approved, awaiting merge
 

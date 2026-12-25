@@ -48,8 +48,8 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
   const design = plan.design ?? DESIGN_DEFAULTS;
   return (
     <section className="panel" aria-label="Design">
-      <details className="design-details">
-        <summary>Design</summary>
+      <details className="design-details" open>
+        <summary>Design &amp; Materials</summary>
         <div className="field">
           <span className="design-label" id="dp-wall-color">Wall color</span>
           <SwatchRow colors={DESIGN_PRESETS.wallColors} value={design.wallColor} label="Wall color" onSelect={(wallColor) => onDesign({ wallColor })} />
