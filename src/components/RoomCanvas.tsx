@@ -20,6 +20,7 @@ import {
 } from "@/engine/elementEdit";
 import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
 import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
+import { clampPlacedFurniture, DEFAULT_SKIRTING_MM } from "@/engine/placement";
 import { displayToMm, formatDimension } from "@/engine/units";
 import { FurnitureShape } from "./FurnitureArt";
 
@@ -554,8 +555,14 @@ export function RoomCanvas({
           if (c) c.style.cursor = "";
           setSnapGuides([]);
           const snapped = snapFurniturePosition(displayPlan, item, node.x(), node.y(), { snapEnabled });
-          const tx = snapped.xMm;
-          const ty = snapped.yMm;
+          // drag-commit only: live drag keeps the unclamped (ghost) position
+          const clamped = clampPlacedFurniture(
+            { ...item, xMm: snapped.xMm, yMm: snapped.yMm },
+            displayPlan,
+            DEFAULT_SKIRTING_MM,
+          );
+          const tx = clamped.xMm;
+          const ty = clamped.yMm;
           if (Math.abs(tx - node.x()) < 1 && Math.abs(ty - node.y()) < 1) {
             setLiveItemPos(null);
             onMoveCommit(item.instanceId, tx, ty);
