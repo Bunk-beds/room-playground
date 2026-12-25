@@ -188,6 +188,29 @@ button[aria-pressed="true"] {
   border-color: var(--border);
 }
 
+/* Joined segmented control: shared hairline, active segment fills teal. */
+.view-seg {
+  display: flex;
+}
+
+.view-seg button {
+  border-radius: 0;
+}
+
+.view-seg button:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.view-seg button:last-child {
+  border-radius: 0 999px 999px 0;
+  margin-left: -1px;
+}
+
+.view-seg button[aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+}
+
 .catalog {
   grid-area: catalog;
   background: var(--surface);

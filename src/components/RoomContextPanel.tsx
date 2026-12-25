@@ -13,7 +13,7 @@ export function RoomContextPanel({ plan, onPreset, onContext, onUnits }: RoomCon
   return (
     <section className="panel" aria-label="Room context">
       <details className="panel-details" open>
-      <summary>Room</summary>
+      <summary>Room Context</summary>
       <div className="field">
         <label htmlFor="rp-preset">Room shape preset</label>
         <select

@@ -49,7 +49,7 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
   return (
     <section className="panel" aria-label="Feng Shui and ergonomics score">
       <details className="panel-details" open>
-      <summary>Layout score</summary>
+      <summary>Layout Score</summary>
       <div className="score-row">
         <span className="score-big">{report ? report.totalScore : deterministicTotal}</span>
         <span className="small">

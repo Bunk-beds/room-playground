@@ -54,7 +54,7 @@ export function ElementsPanel({ plan, onAddElement, onUpdateElement, onRemoveEle
   return (
     <section className="panel" aria-label="Doors and windows">
       <details className="panel-details" open>
-      <summary>Doors &amp; windows</summary>
+      <summary>Doors &amp; Windows</summary>
       <div className="row" style={{ flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {(["door", "window", "radiator", "pillar"] as const).map((type) => (
           <button key={type} className="quick-add" onClick={() => onAddElement(newElement(type, plan))}>

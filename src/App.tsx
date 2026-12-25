@@ -282,12 +282,16 @@ export default function App() {
         <span className="spacer" />
         <span className="nav-stats" aria-label="Room stats">{statsText}</span>
         {selected && <span className="small">Selected: {selected.label}</span>}
-        <button
-          onClick={() => setViewMode((m) => (m === "2d" ? "3d" : "2d"))}
-          aria-pressed={viewMode === "3d"}
-          aria-label="Toggle 3D perspective view"
-        >
-          {viewMode === "2d" ? "3D View" : "2D Plan"}
+        <div className="view-seg" role="group" aria-label="View mode">
+          <button aria-pressed={viewMode === "2d"} onClick={() => setViewMode("2d")}>
+            2D Plan
+          </button>
+          <button aria-pressed={viewMode === "3d"} onClick={() => setViewMode("3d")}>
+            3D View
+          </button>
+        </div>
+        <button className="primary" onClick={() => setShowShareModal(true)}>
+          Share / Export
         </button>
         <button onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))} aria-label="Toggle colour theme">
           {theme === "light" ? "Dark" : "Light"}
@@ -315,9 +319,6 @@ export default function App() {
           </button>
           <button onClick={actions.redo} disabled={state.future.length === 0} aria-label="Redo">
             Redo
-          </button>
-          <button className="primary" onClick={() => setShowShareModal(true)}>
-            Share / Export
           </button>
         </div>
         <button className="add-fab" onClick={() => setCatalogOpen(true)}>
