@@ -1,16 +1,17 @@
-# Ponytail audit — room-playground (2026-12-24)
+shrink: snapFurniturePosition — vertical/horizontal wall-snap and X/Y align blocks are four near-identical loops (~110 lines). One axis-generic helper. [src/engine/snap.ts]
+shrink: fengShuiRules helpers — frontEdgeMidpoint and headboardBacking re-scan corners for the max edge midpoint; doorCenterMm and alignedWithDoorway re-derive wall unit vector + door midpoint. Share both. [src/engine/fengShuiRules.ts]
+dead-code: saveDraftToLocalStorage + loadDraftFromLocalStorage — prod never writes the legacy draft key (boards autosave); only the pair's own test round-trips it and App's first-run fallback reads it. Drop both. [src/state/persistence.ts, src/App.tsx]
+dup-helper: wallLengthMm — redefined locally in RoomCanvas and ElementsPanel, plus 3 inline Math.hypot copies in RoomCanvas. Import wallEdit.wallLengthMm everywhere. [src/components/RoomCanvas.tsx, src/components/ElementsPanel.tsx, src/engine/wallEdit.ts]
+speculative-abstraction: vite manualChunks (react/konva/zod) — only the 3D view is lazy-loaded; Rollup auto-splits the rest. Drop the manualChunks block. [vite.config.ts]
+shrink: persistence parse/load/boards — parsePlanJson, loadDraftFromLocalStorage and readBoards each re-run safeParse + closeWallLoop. One validateAndClose helper. [src/state/persistence.ts]
+unused-dep: lz-string — only 2 call sites in persistence. Native CompressionStream('deflate-raw') + base64url, making encode/decode async. [package.json, src/state/persistence.ts]
+dup-helper: clamp — identical (v, lo, hi) => Math.min(hi, Math.max(lo, v)) in fengShuiRules, analyze and ElementsPanel. One shared clamp. [src/engine/fengShuiRules.ts, api/analyze.ts, src/components/ElementsPanel.tsx]
+dup-helper: DesignPanel ChipRow option lists — wallPattern/floorPattern/windowGlass hardcoded, already enums in DesignSchema. Use DesignSchema.shape.*.options and drop the casts. [src/components/DesignPanel.tsx, src/types/room.ts]
+dup-helper: CATEGORIES alias — CatalogSidebar and CustomFurnitureModal both alias FurnitureCategorySchema.options. Use .options directly. [src/components/CatalogSidebar.tsx, src/components/CustomFurnitureModal.tsx]
+speculative-abstraction: snapFurniturePosition opts — gridMm/wallThresholdMm/alignThresholdMm are never passed (only snapEnabled, one caller). Hardcode 50/90/60. [src/engine/snap.ts, src/components/RoomCanvas.tsx]
+shrink: ShareExportModal — encodePlanToHash runs twice in two useMemos (shareUrl + tooLong). Reuse the first memo's tooLong. [src/components/ShareExportModal.tsx]
+dup-helper: 50mm snap lambda — identical (snapEnabled ? Math.round(v/50)*50 : Math.round(v)) in RoomCanvas and Room3DView. One shared helper. [src/components/RoomCanvas.tsx, src/components/Room3DView.tsx]
+unused-export: internal-only exports — segmentsIntersect, wallById, ENGINE_VERSION, sideClearanceMm, canonicalId, MIN/MAX_* in elementEdit, plus SnapResult/RoomStoreState and the *Props interfaces in their own files. Drop the export keywords. [src/engine/geometry.ts, src/engine/fengShuiRules.ts, api/promptBuilder.ts, src/engine/elementEdit.ts, src/engine/snap.ts, src/state/roomStore.ts, src/components/ElementsPanel.tsx, src/components/SelectionBar.tsx, src/components/FurnitureArt.tsx, src/components/Room3DView.tsx]
+unused-dep: @testing-library/react — imported nowhere (no .tsx tests, no render() calls). [package.json]
 
-delete: scripts/gen-catalog-seed.mjs — one-off catalog generator, output already committed to public/catalog.uk-eu.json, no npm script, doc, or code references it anywhere. Replacement: nothing (regenerate by hand if ever needed). [scripts/gen-catalog-seed.mjs]
-delete: @flatten-js/core — used only for Polygon.contains point-in-polygon at 3 call sites (geometry.ts:62-72, :192-198); the repo already ships a hand-rolled ray-cast point-in-polygon (fengShuiRules.ts:363-371) and full SAT/segment code. Replace with the existing ray-cast (8 lines) and drop the dep. [package.json, src/engine/geometry.ts:1]
-delete: api/node-shims.d.ts — hand-rolled Node type declarations whose own comment ("@types/node is not in package.json") is stale: @types/node@26 IS in devDependencies and installed. Add "node" to tsconfig types and delete the 45-line shim. [api/node-shims.d.ts]
-delete: fengShuiRules duplicate geometry — overlapsSimple (:173-187) is a byte-copy of geometry.polygonsOverlap (its "circular import" comment is false: geometry.ts imports nothing from fengShuiRules); segmentBlocks (:302-304) is a one-line delegate; segmentHitsPolygon (:306-328) re-implements segmentIntersectsPolygon + point-in-polygon; pointInPolygonLocal (:363-371) is a 4th point-in-polygon copy. Import from geometry once flatten-js is gone. ~-40 lines. [src/engine/fengShuiRules.ts]
-delete: lz-string — encodePlanToHash/decodePlanFromHash (persistence.ts:11-31) can use native CompressionStream('deflate-raw') + base64url; costs making the two functions async (ShareExportModal useMemo → effect). Dep -1. [package.json, src/state/persistence.ts:1]
-shrink: CATEGORIES duplicated 3× — CatalogSidebar.tsx:6-18 and CustomFurnitureModal.tsx:12-25 hardcode the same 11 categories already defined by FurnitureCategorySchema (room.ts:12-24). Use FurnitureCategorySchema.options in both. ~-24 lines. [src/components/CatalogSidebar.tsx, src/components/CustomFurnitureModal.tsx]
-delete: clearDraft — exported, never imported by src, tests, or scripts. [src/state/persistence.ts:69-75]
-delete: mmToDisplay — production never calls it; only its own test does (units.test.ts). displayToMm and formatDimension carry the real weight. [src/engine/units.ts:3-7]
-delete: frontDirection — exported, zero callers (one comment mention). [src/engine/geometry.ts:26-28]
-delete: GapMeasure.targetId — set in both nearest-gap functions, never read in production code (RoomCanvas uses only distanceMm/from/to); sole reader is a test assertion. [src/engine/measure.ts:61,72,89]
-shrink: ShareExportModal hardcodes {4000} in the long-link notice while importing nothing for it — URL_HASH_WARN_CHARS (already exported and used in FengShuiPanel) is the single source of truth. [src/components/ShareExportModal.tsx:69]
-delete: RoomStore type + stray exports — `export type RoomStore` never imported; wallById, MIN_WALL_MM, MAX_WALL_MM, pointInPolygon are exported but only used inside their own modules. Drop the `export` keywords. [src/state/roomStore.ts:168, src/engine/geometry.ts:182, src/engine/wallEdit.ts:5-6]
-
-net: -430 lines, -2 deps possible.
+net: -131 lines, -2 deps possible.
