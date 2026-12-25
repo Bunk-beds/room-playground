@@ -372,8 +372,8 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const hits = raycaster.intersectObjects(furnitureMeshes, false);
       if (hits.length > 0) {
         const mesh = hits[0]!.object as THREE.Mesh;
-        const id = mesh.userData.instanceId as string;
-        cbRef.current.onSelect(id);
+        // ponytail: select deferred to pointerup — selecting here changed
+        // selectedId, which rebuilt the scene mid-drag and dropped `dragging`.
         if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
           dragging = {
             mesh,
@@ -381,6 +381,8 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
             offsetZ: mesh.position.z - hitPoint.z,
             moved: false,
           };
+          // Capture-phase on host fires before OrbitControls' bubble-phase
+          // listener on the canvas, so orbit never starts on a furniture grab.
           controls.enabled = false;
           renderer.domElement.style.cursor = "grabbing";
         }
@@ -403,18 +405,18 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       dragging = null;
       controls.enabled = true;
       renderer.domElement.style.cursor = "";
+      const id = d.mesh.userData.instanceId as string;
+      cbRef.current.onSelect(id);
       if (d.moved) {
         const snap = (v: number) => (cbRef.current.snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
-        const xMm = snap(d.mesh.position.x * M);
-        const yMm = snap(d.mesh.position.z * M);
-        const id = d.mesh.userData.instanceId as string;
-        cbRef.current.onMoveCommit(id, xMm, yMm);
+        cbRef.current.onMoveCommit(id, snap(d.mesh.position.x * M), snap(d.mesh.position.z * M));
       }
     };
 
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    host.addEventListener("pointerdown", onPointerDown, { capture: true });
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
 
     const ro = new ResizeObserver(() => {
       const nw = host.clientWidth || 800;
@@ -436,9 +438,10 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      host.removeEventListener("pointerdown", onPointerDown, { capture: true });
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
       controls.dispose();
       renderer.dispose();
     };
