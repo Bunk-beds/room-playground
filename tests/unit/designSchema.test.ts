@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import { decodePlanFromHash, encodePlanToHash, parsePlanJson } from "@/state/persistence";
-import { DESIGN_DEFAULTS, DESIGN_PRESETS, type Design } from "@/types/room";
+import { DESIGN_DEFAULTS, DESIGN_PRESETS, DesignSchema, type Design } from "@/types/room";
 
 const SPEC_DEFAULTS = {
   wallColor: "#f5f1e8",
@@ -14,6 +14,7 @@ const SPEC_DEFAULTS = {
   windowMullions: 1,
   doorColor: "#f5f1e8",
   accentColor: "#9fb3c8",
+  skirtingMm: 15,
 };
 
 describe("design schema backward compatibility", () => {
@@ -45,12 +46,31 @@ describe("design schema backward compatibility", () => {
       windowMullions: 2,
       doorColor: "#c8b08f",
       accentColor: "#b98f85",
+      skirtingMm: 20,
     };
     const plan = { ...createRectangleRoom(), design };
     const { hash } = encodePlanToHash(plan);
     const { plan: decoded, error } = decodePlanFromHash(hash);
     expect(error).toBeUndefined();
     expect(decoded?.design).toEqual(design);
+  });
+});
+
+describe("skirtingMm", () => {
+  it("defaults to 15 when the design block is absent or empty", () => {
+    expect(DESIGN_DEFAULTS.skirtingMm).toBe(15);
+    expect(DesignSchema.parse({}).skirtingMm).toBe(15);
+  });
+
+  it("accepts the 0..50 bounds", () => {
+    expect(DesignSchema.safeParse({ skirtingMm: 0 }).success).toBe(true);
+    expect(DesignSchema.safeParse({ skirtingMm: 50 }).success).toBe(true);
+  });
+
+  it("rejects out-of-range and non-integer values", () => {
+    expect(DesignSchema.safeParse({ skirtingMm: -1 }).success).toBe(false);
+    expect(DesignSchema.safeParse({ skirtingMm: 51 }).success).toBe(false);
+    expect(DesignSchema.safeParse({ skirtingMm: 12.5 }).success).toBe(false);
   });
 });
 

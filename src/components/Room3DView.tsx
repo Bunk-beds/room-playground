@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { FurnitureCategory, RoomPlan } from "@/types/room";
 import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { wallSpan } from "@/engine/geometry";
+import { DEFAULT_SKIRTING_MM, interiorNormal } from "@/engine/placement";
 import { formatDimension } from "@/engine/units";
 
 const DEFAULT_HEIGHT_MM: Record<FurnitureCategory, number> = {
@@ -197,6 +198,10 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         : null;
     const wallEdgeMat = new THREE.LineBasicMaterial({ color: dark ? 0x8c867a : 0x6d675c });
 
+    // Skirting strip width follows the design setting; design may be absent.
+    const skirtingM = (design?.skirtingMm ?? DEFAULT_SKIRTING_MM) / M;
+    const skirtingPoly = skirtingM >= 0.001 ? plan.walls.map((w) => w.startMm) : null;
+
     for (const wl of plan.walls) {
       const dx = (wl.endMm.x - wl.startMm.x) / M;
       const dz = (wl.endMm.y - wl.startMm.y) / M;
@@ -229,6 +234,22 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       scene.add(mesh);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wallEdgeMat);
       mesh.add(edges);
+      if (skirtingPoly) {
+        // Skirting reads as trim, so reuse the door color, opaque against translucent walls.
+        const n = interiorNormal(plan, wl, skirtingPoly);
+        const off = wallThick / 2 + skirtingM / 2;
+        const skirt = new THREE.Mesh(
+          new THREE.BoxGeometry(len, 0.1, skirtingM),
+          new THREE.MeshStandardMaterial({ color: doorColor, roughness: 0.6 }),
+        );
+        skirt.position.set(
+          (wl.startMm.x + wl.endMm.x) / (2 * M) + n.x * off,
+          0.05,
+          (wl.startMm.y + wl.endMm.y) / (2 * M) + n.y * off,
+        );
+        skirt.rotation.y = -Math.atan2(dz, dx);
+        scene.add(skirt);
+      }
     }
 
     // Architectural elements (doors, windows, radiators, pillars)

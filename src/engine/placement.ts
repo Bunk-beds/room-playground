@@ -24,7 +24,7 @@ function wallUnit(w: RoomWall): Pt {
 }
 
 /** Unit normal pointing into the room interior (same probe trick as geometry.wallSpan). */
-function interiorNormal(plan: RoomPlan, w: RoomWall, poly: Pt[]): Pt {
+export function interiorNormal(plan: RoomPlan, w: RoomWall, poly: Pt[]): Pt {
   const u = wallUnit(w);
   const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
   const n1 = { x: -u.y, y: u.x };
