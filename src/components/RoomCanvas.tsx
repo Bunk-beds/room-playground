@@ -18,7 +18,7 @@ import {
   resizeAlongWall,
   snapAngleDeg,
 } from "@/engine/elementEdit";
-import { addVertexAt, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
+import { addVertexAt, extendVertexBay, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
 import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
 import { clampPlacedFurniture, DEFAULT_SKIRTING_MM } from "@/engine/placement";
 import { displayToMm, formatDimension } from "@/engine/units";
@@ -1151,7 +1151,7 @@ export function RoomCanvas({
                   const from = drag?.from ?? v;
                   const raw = { x: snap(node.x()), y: snap(node.y()) };
                   const target = snapEnabled ? snapVertexOrtho(base, from, raw) : raw;
-                  onWallsChange(moveVertex(base, from, target));
+                  onWallsChange(extendVertexBay(base, from, target) ?? moveVertex(base, from, target));
                 }}
               />
             ))}

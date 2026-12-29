@@ -1,5 +1,5 @@
 import type { RoomPlan, RoomWall } from "@/types/room";
-import type { Pt } from "./geometry";
+import { pointInPolygon, type Pt } from "./geometry";
 
 /** Schema limits from RoomWallSchema; edits outside them would fail validation. */
 const MIN_WALL_MM = 300;
@@ -143,6 +143,40 @@ export function addVertexAt(plan: RoomPlan, wallId: string, point: Pt): RoomWall
   };
   const first: RoomWall = { ...w, endMm: cut };
   return [...plan.walls.slice(0, idx), first, second, ...plan.walls.slice(idx + 1)];
+}
+
+/** Cut an orthogonal bay at a vertex dragged outward; null when not applicable.
+ *  The leg continuing the incoming wall's axis comes first, so the staircase
+ *  keeps every wall axis-aligned and the loop closed. Returns null when the
+ *  result would break wall length bounds. */
+export function extendVertexBay(plan: RoomPlan, from: Pt, rawTo: Pt): RoomWall[] | null {
+  const d = { x: Math.round(rawTo.x - from.x), y: Math.round(rawTo.y - from.y) };
+  const p2 = { x: from.x + d.x, y: from.y + d.y };
+  if (pointInPolygon(p2, roomVertices(plan))) return null;
+  const lx = Math.abs(d.x);
+  const ly = Math.abs(d.y);
+  if (lx < MIN_WALL_MM && ly < MIN_WALL_MM) return null;
+  if (lx < MIN_WALL_MM || ly < MIN_WALL_MM) return moveVertex(plan, from, p2);
+  const prev = plan.walls.find((w) => near(w.endMm, from));
+  const next = plan.walls.find((w) => near(w.startMm, from));
+  if (!prev || !next || prev.wallId === next.wallId) return null;
+  const horizFirst = prev.startMm.y === prev.endMm.y;
+  const p1 = horizFirst ? { x: p2.x, y: from.y } : { x: from.x, y: p2.y };
+  const p3 = horizFirst ? { x: from.x, y: p2.y } : { x: p2.x, y: from.y };
+  const existing = new Set(plan.walls.map((w) => w.wallId));
+  const suffix = existing.has(`${prev.wallId}-b1`) || existing.has(`${prev.wallId}-b2`)
+    ? Date.now().toString(36)
+    : "";
+  const bay1: RoomWall = { wallId: `${prev.wallId}-b1${suffix}`, startMm: p1, endMm: p2 };
+  const bay2: RoomWall = { wallId: `${prev.wallId}-b2${suffix}`, startMm: p2, endMm: p3 };
+  const walls = plan.walls.flatMap((w) => {
+    if (w.wallId === prev.wallId) return [{ ...w, endMm: p1 }, bay1, bay2];
+    if (w.wallId === next.wallId) return [{ ...w, startMm: p3 }];
+    return [w];
+  });
+  // ponytail: no self-intersection test beyond bounds + outside checks; reflex-vertex
+  // bays are best-effort (upgrade: segment-intersection guard if users report broken loops).
+  return wallsWithinBounds(walls) ? walls : null;
 }
 
 /** Snap each wall's end onto the next wall's start so a loop saved broken
