@@ -146,9 +146,10 @@ export function addVertexAt(plan: RoomPlan, wallId: string, point: Pt): RoomWall
 }
 
 /** Cut an orthogonal bay at a vertex dragged outward; null when not applicable.
- *  The leg continuing the incoming wall's axis comes first, so the staircase
- *  keeps every wall axis-aligned and the loop closed. Returns null when the
- *  result would break wall length bounds. */
+ *  Corner vertex: the leg continuing the incoming wall's axis comes first.
+ *  Mid-wall (split) vertex: prev and next are collinear, so a rectangular
+ *  three-leg bump is cut instead. Either way every wall stays axis-aligned and
+ *  the loop closed. Returns null when the result would break wall length bounds. */
 export function extendVertexBay(plan: RoomPlan, from: Pt, rawTo: Pt): RoomWall[] | null {
   const d = { x: Math.round(rawTo.x - from.x), y: Math.round(rawTo.y - from.y) };
   const p2 = { x: from.x + d.x, y: from.y + d.y };
@@ -160,18 +161,44 @@ export function extendVertexBay(plan: RoomPlan, from: Pt, rawTo: Pt): RoomWall[]
   const prev = plan.walls.find((w) => near(w.endMm, from));
   const next = plan.walls.find((w) => near(w.startMm, from));
   if (!prev || !next || prev.wallId === next.wallId) return null;
-  const horizFirst = prev.startMm.y === prev.endMm.y;
-  const p1 = horizFirst ? { x: p2.x, y: from.y } : { x: from.x, y: p2.y };
-  const p3 = horizFirst ? { x: from.x, y: p2.y } : { x: p2.x, y: from.y };
   const existing = new Set(plan.walls.map((w) => w.wallId));
-  const suffix = existing.has(`${prev.wallId}-b1`) || existing.has(`${prev.wallId}-b2`)
-    ? Date.now().toString(36)
-    : "";
-  const bay1: RoomWall = { wallId: `${prev.wallId}-b1${suffix}`, startMm: p1, endMm: p2 };
-  const bay2: RoomWall = { wallId: `${prev.wallId}-b2${suffix}`, startMm: p2, endMm: p3 };
+  const suffix =
+    existing.has(`${prev.wallId}-b1`) || existing.has(`${prev.wallId}-b2`) || existing.has(`${prev.wallId}-b3`)
+      ? Date.now().toString(36)
+      : "";
+  const prevVert = prev.startMm.x === prev.endMm.x;
+  const nextVert = next.startMm.x === next.endMm.x;
+  let bay: RoomWall[];
+  let prevWall: RoomWall;
+  let nextStart: Pt;
+  if (prevVert === nextVert) {
+    // Mid-wall vertex (split wall): prev and next lie on the same straight
+    // line, so a two-leg staircase cannot reconnect on it; cut a three-leg
+    // rectangular bump instead.
+    const a = prevVert ? { x: p2.x, y: from.y } : { x: from.x, y: p2.y };
+    const c = prevVert ? { x: from.x, y: p2.y } : { x: p2.x, y: from.y };
+    bay = [
+      { wallId: `${prev.wallId}-b1${suffix}`, startMm: from, endMm: a },
+      { wallId: `${prev.wallId}-b2${suffix}`, startMm: a, endMm: p2 },
+      { wallId: `${prev.wallId}-b3${suffix}`, startMm: p2, endMm: c },
+    ];
+    prevWall = prev;
+    nextStart = c;
+  } else {
+    // Natural corner: the leg continuing the incoming wall's axis comes first.
+    const horizFirst = !prevVert;
+    const p1 = horizFirst ? { x: p2.x, y: from.y } : { x: from.x, y: p2.y };
+    const p3 = horizFirst ? { x: from.x, y: p2.y } : { x: p2.x, y: from.y };
+    bay = [
+      { wallId: `${prev.wallId}-b1${suffix}`, startMm: p1, endMm: p2 },
+      { wallId: `${prev.wallId}-b2${suffix}`, startMm: p2, endMm: p3 },
+    ];
+    prevWall = { ...prev, endMm: p1 };
+    nextStart = p3;
+  }
   const walls = plan.walls.flatMap((w) => {
-    if (w.wallId === prev.wallId) return [{ ...w, endMm: p1 }, bay1, bay2];
-    if (w.wallId === next.wallId) return [{ ...w, startMm: p3 }];
+    if (w.wallId === prev.wallId) return [prevWall, ...bay];
+    if (w.wallId === next.wallId) return [{ ...w, startMm: nextStart }];
     return [w];
   });
   // ponytail: no self-intersection test beyond bounds + outside checks; reflex-vertex

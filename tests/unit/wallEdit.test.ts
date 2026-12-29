@@ -261,6 +261,33 @@ describe("extendVertexBay", () => {
     expect(points).toContainEqual({ x: -600, y: 0 });
   });
 
+  it("cuts a rectangular bump at a mid-wall (split) vertex", () => {
+    const base = rectangle();
+    // right wall w2 split at (4000,1500), like the double-click split tool
+    const plan: RoomPlan = {
+      ...base,
+      walls: [
+        base.walls[0]!,
+        { wallId: "w2", startMm: { x: 4000, y: 0 }, endMm: { x: 4000, y: 1500 } },
+        { wallId: "w2-half", startMm: { x: 4000, y: 1500 }, endMm: { x: 4000, y: 3000 } },
+        ...base.walls.slice(2),
+      ],
+    };
+    const walls = extendVertexBay(plan, { x: 4000, y: 1500 }, { x: 4700, y: 2200 })!;
+    expect(walls).toHaveLength(plan.walls.length + 3);
+    for (const w of walls) {
+      expect(w.startMm.x === w.endMm.x || w.startMm.y === w.endMm.y).toBe(true);
+    }
+    expectClosedChain({ ...plan, walls });
+    const points = walls.flatMap((w) => [w.startMm, w.endMm]);
+    expect(points).toContainEqual({ x: 4700, y: 1500 });
+    expect(points).toContainEqual({ x: 4700, y: 2200 });
+    expect(points).toContainEqual({ x: 4000, y: 2200 });
+    // incoming wall untouched, outgoing wall re-seated on the original line
+    expect(walls.find((w) => w.wallId === "w2")!.endMm).toEqual({ x: 4000, y: 1500 });
+    expect(walls.find((w) => w.wallId === "w2-half")!.startMm).toEqual({ x: 4000, y: 2200 });
+  });
+
   it("puts the leg continuing a vertical incoming wall's axis first", () => {
     const plan = rectangle();
     // corner (0,0): the incoming wall w4 runs vertically, so the vertical leg leads
