@@ -36,6 +36,9 @@ const CAT_HEX: Record<FurnitureCategory, number> = {
 
 const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
+const ROTATE_DEG_PER_PX = 0.4; // drag sensitivity for selected-furniture rotation (tunable knob)
+const normalizeDeg = (d: number) => ((d % 360) + 360) % 360;
+
 const GLASS_STYLE: Record<"clear" | "tinted" | "frosted", { color: number; opacity: number; roughness: number }> = {
   clear: { color: 0xdfe9f0, opacity: 0.15, roughness: 0.05 },
   // Dark grey-green, near-opaque: reads as darkened colored glass, not pale haze.
@@ -51,19 +54,20 @@ export interface Room3DViewProps {
   dark: boolean;
   onSelect: (id: string | null) => void;
   onMoveCommit: (id: string, xMm: number, yMm: number) => void;
+  onRotateCommit: (id: string, rotationDeg: number) => void;
 }
 
-export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommit }: Room3DViewProps) {
+export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommit, onRotateCommit }: Room3DViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ceilingMm, setCeilingMm] = useState(2400);
   const [resetTick, setResetTick] = useState(0);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   // Keep latest callbacks in refs so the Three.js scene doesn't tear down on prop changes
-  const cbRef = useRef({ onSelect, onMoveCommit, snapEnabled });
+  const cbRef = useRef({ onSelect, onMoveCommit, onRotateCommit, snapEnabled });
   useEffect(() => {
-    cbRef.current = { onSelect, onMoveCommit, snapEnabled };
-  }, [onSelect, onMoveCommit, snapEnabled]);
+    cbRef.current = { onSelect, onMoveCommit, onRotateCommit, snapEnabled };
+  }, [onSelect, onMoveCommit, onRotateCommit, snapEnabled]);
 
   // Design textures: one CanvasTexture per (pattern+color), cached across scene
   // rebuilds; disposed on unmount, and stale entries evicted when design changes.
@@ -357,7 +361,11 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pointer = new THREE.Vector2();
     const hitPoint = new THREE.Vector3();
-    let dragging: { mesh: THREE.Mesh; offsetX: number; offsetZ: number; moved: boolean } | null = null;
+    // With `rot` = game-style yaw rotation of the selected item; without = floor-drag move.
+    let dragging:
+      | { mesh: THREE.Mesh; offsetX: number; offsetZ: number; moved: boolean }
+      | { mesh: THREE.Mesh; moved: boolean; rot: { startDeg: number; startClientX: number; deg: number } }
+      | null = null;
 
     const setPointer = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -374,13 +382,19 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         const mesh = hits[0]!.object as THREE.Mesh;
         // ponytail: select deferred to pointerup — selecting here changed
         // selectedId, which rebuilt the scene mid-drag and dropped `dragging`.
-        if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+        if (mesh.userData.instanceId === selectedId) {
+          // Already selected: horizontal drag rotates (yaws) instead of moving.
+          const startDeg = (mesh.userData.item as { rotationDeg: number }).rotationDeg;
+          dragging = { mesh, moved: false, rot: { startDeg, startClientX: e.clientX, deg: startDeg } };
+        } else if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
           dragging = {
             mesh,
             offsetX: mesh.position.x - hitPoint.x,
             offsetZ: mesh.position.z - hitPoint.z,
             moved: false,
           };
+        }
+        if (dragging) {
           // Capture-phase on host fires before OrbitControls' bubble-phase
           // listener on the canvas, so orbit never starts on a furniture grab.
           controls.enabled = false;
@@ -391,6 +405,12 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
 
     const onPointerMove = (e: PointerEvent) => {
       if (!dragging) return;
+      if ("rot" in dragging) {
+        dragging.moved = true;
+        dragging.rot.deg = normalizeDeg(dragging.rot.startDeg + (e.clientX - dragging.rot.startClientX) * ROTATE_DEG_PER_PX);
+        dragging.mesh.rotation.y = -(dragging.rot.deg * Math.PI) / 180;
+        return;
+      }
       setPointer(e);
       if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
         dragging.moved = true;
@@ -407,7 +427,12 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       renderer.domElement.style.cursor = "";
       const id = d.mesh.userData.instanceId as string;
       cbRef.current.onSelect(id);
-      if (d.moved) {
+      if ("rot" in d) {
+        // Commit only when the rounded angle actually differs: a 1px jiggle
+        // (0.4 deg) must not push a no-op undo entry.
+        const deg = Math.round(d.rot.deg);
+        if (deg !== d.rot.startDeg) cbRef.current.onRotateCommit(id, deg);
+      } else if (d.moved) {
         const snap = (v: number) => (cbRef.current.snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
         cbRef.current.onMoveCommit(id, snap(d.mesh.position.x * M), snap(d.mesh.position.z * M));
       }
@@ -472,7 +497,10 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
             aria-label="Ceiling height"
           />
         </label>
-        <span className="small">Drag empty space to orbit · Scroll to zoom · Drag furniture to move</span>
+        <span className="small">
+          Drag empty space to orbit · Scroll to zoom · Drag furniture to move · Drag selected furniture sideways to
+          rotate
+        </span>
       </div>
     </div>
   );
