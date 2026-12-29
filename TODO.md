@@ -31,12 +31,13 @@
 - **Skirting thickness setting** (backlog #2, task-24, c3d1214): `design.skirtingMm` (int 0–50, default 15) in DesignSchema; DesignPanel slider with mm readout; drag-commit placement stop distance reads the setting (`clampPlacedFurniture(..., design.skirtingMm)`); 2D skirting strip (was hardcoded 80mm) and new 3D wall-base trim both read it and hide at <1mm. +3 unit tests (default/bounds/reject).
 - **Floor slope UI + 3D rendering** (backlog #3 UI half, task-26, 0a879d4): `design.floorSlopeDeg` (0–15, step 0.5) + `floorSlopeAxis` (x/y) in DesignSchema; DesignPanel slider + axis chips (chips only when slope > 0); Room3DView tilts the floor group about the room centroid (world Z for x-axis descent, world X for y-axis; x-axis perp-axis bug fixed in 50c9431), furniture stands on the tilted plane (rugs/mirrors stay flat), 3D skirting hidden when slope > 0. 2D stays top-down.
 - **Floor slope engine math** (backlog #3 engine half, task-25, 6127d1b): `src/engine/slope.ts` (slopeRad, descentUnit, roomCentroidMm, floorDropMm, slopeOverhangMm, floorSlopeOf, silhouetteCorners); `clampPlacedFurniture`/`stopAtWall` take an optional design and clamp against the tilted top-edge silhouette (top edge = height·sin(s) downhill overhang), so tall furniture clears downhill walls; 2D drag-commit passes the design. 17 new unit tests (200 total).
+- **Draw-wall tool** (backlog draw-wall, task-27, 9c63c29): dragging a vertex outward cuts an orthogonal bay — corner vertices get a 2-leg staircase (incoming-wall axis first), mid-wall (split) vertices a 3-leg rectangular bump; inside/small/degenerate drags fall back to plain vertex moves; bounds + outside-polygon guards; `extendVertexBay` in wallEdit.ts + 8 unit tests.
 - **Tests**: 200 unit (17 files, ≥85% coverage gate on engine+api), 28 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit, 3D drag-rotate), lint 0 errors, tsc clean.
 - **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core removed; @testing-library/react still flagged in backlog #9).
 
 ## In progress
 
-(none)
+- **Feature-rich extras** (backlog #3): wave 1 = "align to wall" quick action (SelectionBar + placement.nearestWall) and room area label on the 2D canvas (measure.ts + RoomCanvas); wave 2 candidates = dimension snapping to catalogue sizes, new room presets.
 
 ## Approved, awaiting merge
 
@@ -44,9 +45,8 @@
 
 ## Backlog (priority order)
 
-3. **Draw-wall tool**: start a wall from any existing vertex and extend outward (bays, alcoves, L/irregular shapes) keeping the loop closed. Free-floating multi-room walls are a schema change — out of scope unless asked. *(In progress: task-27 orthogonal bay cut.)*
-4. **Feature-rich extras (pick up as time allows)**: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
-5. **Ponytail-audit remainder** (audit/ponytail-audit.md, beyond the in-flight fix tasks): persistence `validateAndClose` helper; lz-string → native CompressionStream (async); shared `clamp`; DesignPanel option lists from DesignSchema `.options`; CATEGORIES alias `.options`; hardcode snapFurniturePosition opts 50/90/60; ShareExportModal double memo; shared 50mm snap lambda; drop `export` on internal-only symbols; drop @testing-library/react dep.
+3. **Feature-rich extras (pick up as time allows)** *(wave 1 in progress: align-to-wall + area label; wave 2 = dimension snapping to catalogue sizes, new room presets)*: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
+4. **Ponytail-audit remainder** (audit/ponytail-audit.md, beyond the in-flight fix tasks): persistence `validateAndClose` helper; lz-string → native CompressionStream (async); shared `clamp`; DesignPanel option lists from DesignSchema `.options`; CATEGORIES alias `.options`; hardcode snapFurniturePosition opts 50/90/60; ShareExportModal double memo; shared 50mm snap lambda; drop `export` on internal-only symbols; drop @testing-library/react dep.
 
 ## Known trade-offs (won't fix unless asked)
 
