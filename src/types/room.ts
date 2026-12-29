@@ -124,9 +124,11 @@ export const PlacedFurnitureSchema = z.object({
 });
 export type PlacedFurniture = z.infer<typeof PlacedFurnitureSchema>;
 
+export const ROOM_TYPES = ["bedroom", "living_room", "home_office", "studio", "dining", "other"] as const;
+
 export const RoomContextSchema = z.object({
   occupants: z.number().int().min(1).max(10),
-  roomType: z.enum(["bedroom", "living_room", "home_office", "studio", "dining", "other"]),
+  roomType: z.enum(ROOM_TYPES),
   style: z.string().max(80),
   notes: z.string().max(500),
 });
@@ -134,15 +136,22 @@ export type RoomContext = z.infer<typeof RoomContextSchema>;
 
 const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 
+// Option lists shared by the schema and the design UI so chips can never
+// drift from what validation accepts.
+export const WALL_PATTERNS = ["plain", "stripe", "dot", "panel"] as const;
+export const FLOOR_PATTERNS = ["plain", "wood", "tile", "concrete"] as const;
+export const WINDOW_GLASS = ["clear", "tinted", "frosted"] as const;
+export const FLOOR_SLOPE_AXES = ["x", "y"] as const;
+
 // accentWallId: null means "no accent wall"; absent parses to null too.
 export const DesignSchema = z.object({
   wallColor: HexColorSchema.default("#f5f1e8"),
-  wallPattern: z.enum(["plain", "stripe", "dot", "panel"]).default("plain"),
+  wallPattern: z.enum(WALL_PATTERNS).default("plain"),
   accentWallId: z.string().min(1).nullable().default(null),
   floorColor: HexColorSchema.default("#d9cbb8"),
-  floorPattern: z.enum(["plain", "wood", "tile", "concrete"]).default("plain"),
+  floorPattern: z.enum(FLOOR_PATTERNS).default("plain"),
   windowFrame: HexColorSchema.default("#3d3a33"),
-  windowGlass: z.enum(["clear", "tinted", "frosted"]).default("clear"),
+  windowGlass: z.enum(WINDOW_GLASS).default("clear"),
   windowMullions: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(1),
   doorColor: HexColorSchema.default("#f5f1e8"),
   // Explicit accent-wall colour (no derived tones — the user picks it).
@@ -150,7 +159,7 @@ export const DesignSchema = z.object({
   skirtingMm: z.number().int().min(0).max(50).default(15),
   // Slanted house: floor tilts `floorSlopeDeg` down along `floorSlopeAxis`.
   floorSlopeDeg: z.number().min(0).max(15).default(0),
-  floorSlopeAxis: z.enum(["x", "y"]).default("x"),
+  floorSlopeAxis: z.enum(FLOOR_SLOPE_AXES).default("x"),
 });
 export type Design = z.infer<typeof DesignSchema>;
 // Canonical defaults for a plan whose `design` key is entirely absent.

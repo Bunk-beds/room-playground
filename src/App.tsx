@@ -206,6 +206,17 @@ export default function App() {
     [boardId, loadBoard, refreshBoards],
   );
 
+  // Shared by the Ctrl/Cmd+D shortcut and the SelectionBar Duplicate button.
+  const duplicateItem = useCallback(
+    (item: PlacedFurniture) => {
+      const copy = { ...item, instanceId: nextInstanceId(), xMm: item.xMm + 150, yMm: item.yMm + 150 };
+      actions.addFurniture(copy);
+      actions.select(copy.instanceId);
+      pushToast(`Duplicated ${item.label}`);
+    },
+    [actions, pushToast],
+  );
+
   // Keyboard shortcuts; ignore while typing in form fields.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -234,11 +245,7 @@ export default function App() {
       const sel = plan.furniture.find((f) => f.instanceId === selectedId);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
         e.preventDefault();
-        if (!sel) return;
-        const copy = { ...sel, instanceId: nextInstanceId(), xMm: sel.xMm + 150, yMm: sel.yMm + 150 };
-        actions.addFurniture(copy);
-        actions.select(copy.instanceId);
-        pushToast(`Duplicated ${sel.label}`);
+        if (sel) duplicateItem(sel);
         return;
       }
       const step = snapEnabled ? 50 : 10;
@@ -260,7 +267,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actions, selectedId, plan.furniture, snapEnabled, pushToast]);
+  }, [actions, selectedId, plan.furniture, snapEnabled, pushToast, duplicateItem]);
 
   const selected = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
 
@@ -382,17 +389,7 @@ export default function App() {
               );
               actions.updateFurniture(selected.instanceId, result, true);
             }}
-            onDuplicate={() => {
-              const copy: PlacedFurniture = {
-                ...selected,
-                instanceId: nextInstanceId(),
-                xMm: selected.xMm + 150,
-                yMm: selected.yMm + 150,
-              };
-              actions.addFurniture(copy);
-              actions.select(copy.instanceId);
-              pushToast(`Duplicated ${selected.label}`);
-            }}
+            onDuplicate={() => duplicateItem(selected)}
             onDelete={() => {
               const label = selected.label;
               actions.removeFurniture(selected.instanceId);

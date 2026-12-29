@@ -29,6 +29,16 @@ export function decodePlanFromHash(hash: string): { plan?: RoomPlan; error?: str
   return parsePlanJson(json);
 }
 
+// Schema-validate an unknown plan value and close the wall loop. Shared by
+// JSON/hash import and stored-board reads.
+function validateAndClose(value: unknown): { plan?: RoomPlan; error?: string } {
+  const parsed = RoomPlanSchema.safeParse(value);
+  if (!parsed.success) {
+    return { error: `Plan failed validation: ${parsed.error.issues[0]?.message ?? "invalid"}` };
+  }
+  return { plan: { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } };
+}
+
 export function parsePlanJson(json: string): { plan?: RoomPlan; error?: string } {
   let unknown: unknown;
   try {
@@ -36,11 +46,7 @@ export function parsePlanJson(json: string): { plan?: RoomPlan; error?: string }
   } catch {
     return { error: "File is not valid JSON" };
   }
-  const parsed = RoomPlanSchema.safeParse(unknown);
-  if (!parsed.success) {
-    return { error: `Plan failed validation: ${parsed.error.issues[0]?.message ?? "invalid"}` };
-  }
-  return { plan: { ...parsed.data, walls: closeWallLoop(parsed.data.walls) } };
+  return validateAndClose(unknown);
 }
 
 // --- Named boards ("My Boards") -------------------------------------------
@@ -68,10 +74,12 @@ function readBoards(): StoredBoard[] {
       .filter(
         (b): b is StoredBoard =>
           typeof b === "object" && b !== null && typeof (b as StoredBoard).id === "string" &&
-          typeof (b as StoredBoard).name === "string" && typeof (b as StoredBoard).updatedAt === "number" &&
-          RoomPlanSchema.safeParse((b as StoredBoard).plan).success,
+          typeof (b as StoredBoard).name === "string" && typeof (b as StoredBoard).updatedAt === "number",
       )
-      .map((b) => ({ ...b, plan: { ...b.plan, walls: closeWallLoop(b.plan.walls) } }));
+      .flatMap((b) => {
+        const { plan } = validateAndClose(b.plan);
+        return plan ? [{ ...b, plan }] : [];
+      });
   } catch {
     return [];
   }

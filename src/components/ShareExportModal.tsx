@@ -16,12 +16,10 @@ export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExp
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const shareUrl = useMemo(() => {
-    const { hash } = encodePlanToHash(plan);
-    return `${window.location.origin}${window.location.pathname}${hash}`;
+  const { shareUrl, tooLong } = useMemo(() => {
+    const { hash, tooLong } = encodePlanToHash(plan);
+    return { shareUrl: `${window.location.origin}${window.location.pathname}${hash}`, tooLong };
   }, [plan]);
-
-  const { tooLong } = useMemo(() => encodePlanToHash(plan), [plan]);
 
   const copyLink = async () => {
     try {

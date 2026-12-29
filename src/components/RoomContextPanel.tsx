@@ -1,4 +1,5 @@
 import type { DisplayUnits, RoomContext, RoomPlan } from "@/types/room";
+import { ROOM_TYPES } from "@/types/room";
 import { type RoomPresetKey } from "@/engine/roomPresets";
 
 interface RoomContextPanelProps {
@@ -48,12 +49,11 @@ export function RoomContextPanel({ plan, onPreset, onContext, onUnits }: RoomCon
           value={context.roomType}
           onChange={(e) => onContext({ roomType: e.target.value as RoomContext["roomType"] })}
         >
-          <option value="bedroom">Bedroom</option>
-          <option value="living_room">Living room</option>
-          <option value="home_office">Home office</option>
-          <option value="studio">Studio</option>
-          <option value="dining">Dining</option>
-          <option value="other">Other</option>
+          {ROOM_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t.charAt(0).toUpperCase() + t.slice(1).replaceAll("_", " ")}
+            </option>
+          ))}
         </select>
       </div>
       <div className="field">
