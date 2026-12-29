@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import type { RoomPlan } from "@/types/room";
+import { pointInPolygon } from "@/engine/geometry";
 import {
   addVertexAt,
   closeWallLoop,
+  extendVertexBay,
   moveVertex,
   moveWall,
   removeVertexAt,
@@ -240,5 +242,90 @@ describe("closeWallLoop", () => {
     const fixed = closeWallLoop(broken);
     expect(fixed.map((w) => w.startMm)).toEqual(broken.map((w) => w.startMm));
     expectClosedChain({ ...plan, walls: fixed });
+  });
+});
+describe("extendVertexBay", () => {
+  it("cuts a closed orthogonal bay when a corner is dragged outward", () => {
+    const plan = rectangle();
+    const walls = extendVertexBay(plan, { x: 0, y: 0 }, { x: -600, y: -600 })!;
+    expect(walls).toHaveLength(plan.walls.length + 2);
+    for (const w of walls) {
+      expect(w.startMm.x === w.endMm.x || w.startMm.y === w.endMm.y).toBe(true);
+    }
+    expectClosedChain({ ...plan, walls });
+    // the outer corner sticks out of the original room polygon
+    expect(pointInPolygon({ x: -600, y: -600 }, roomVertices(plan))).toBe(false);
+    // the inner corners sit on the original wall lines x=0 and y=0
+    const points = walls.flatMap((w) => [w.startMm, w.endMm]);
+    expect(points).toContainEqual({ x: 0, y: -600 });
+    expect(points).toContainEqual({ x: -600, y: 0 });
+  });
+
+  it("cuts a rectangular bump at a mid-wall (split) vertex", () => {
+    const base = rectangle();
+    // right wall w2 split at (4000,1500), like the double-click split tool
+    const plan: RoomPlan = {
+      ...base,
+      walls: [
+        base.walls[0]!,
+        { wallId: "w2", startMm: { x: 4000, y: 0 }, endMm: { x: 4000, y: 1500 } },
+        { wallId: "w2-half", startMm: { x: 4000, y: 1500 }, endMm: { x: 4000, y: 3000 } },
+        ...base.walls.slice(2),
+      ],
+    };
+    const walls = extendVertexBay(plan, { x: 4000, y: 1500 }, { x: 4700, y: 2200 })!;
+    expect(walls).toHaveLength(plan.walls.length + 3);
+    for (const w of walls) {
+      expect(w.startMm.x === w.endMm.x || w.startMm.y === w.endMm.y).toBe(true);
+    }
+    expectClosedChain({ ...plan, walls });
+    const points = walls.flatMap((w) => [w.startMm, w.endMm]);
+    expect(points).toContainEqual({ x: 4700, y: 1500 });
+    expect(points).toContainEqual({ x: 4700, y: 2200 });
+    expect(points).toContainEqual({ x: 4000, y: 2200 });
+    // incoming wall untouched, outgoing wall re-seated on the original line
+    expect(walls.find((w) => w.wallId === "w2")!.endMm).toEqual({ x: 4000, y: 1500 });
+    expect(walls.find((w) => w.wallId === "w2-half")!.startMm).toEqual({ x: 4000, y: 2200 });
+  });
+
+  it("puts the leg continuing a vertical incoming wall's axis first", () => {
+    const plan = rectangle();
+    // corner (0,0): the incoming wall w4 runs vertically, so the vertical leg leads
+    const walls = extendVertexBay(plan, { x: 0, y: 0 }, { x: -600, y: -600 })!;
+    const b1 = walls.find((w) => w.wallId === "w4-b1")!;
+    const b2 = walls.find((w) => w.wallId === "w4-b2")!;
+    expect(b1.startMm).toEqual({ x: 0, y: -600 });
+    expect(b1.endMm).toEqual({ x: -600, y: -600 });
+    expect(b2.startMm).toEqual({ x: -600, y: -600 });
+    expect(b2.endMm).toEqual({ x: -600, y: 0 });
+  });
+
+  it("puts the leg continuing a horizontal incoming wall's axis first", () => {
+    const plan = rectangle();
+    // corner (4000,0): the incoming wall w1 runs horizontally
+    const walls = extendVertexBay(plan, { x: 4000, y: 0 }, { x: 4600, y: -600 })!;
+    const b1 = walls.find((w) => w.wallId === "w1-b1")!;
+    expect(b1.startMm).toEqual({ x: 4600, y: 0 });
+    expect(b1.endMm).toEqual({ x: 4600, y: -600 });
+    expectClosedChain({ ...plan, walls });
+  });
+
+  it("falls back to moveVertex when only one leg is meaningful", () => {
+    const plan = rectangle();
+    const walls = extendVertexBay(plan, { x: 0, y: 0 }, { x: -600, y: -50 })!;
+    expect(walls).toEqual(moveVertex(plan, { x: 0, y: 0 }, { x: -600, y: -50 }));
+  });
+
+  it("returns null when both legs are below 300mm", () => {
+    expect(extendVertexBay(rectangle(), { x: 0, y: 0 }, { x: -100, y: -100 })).toBeNull();
+  });
+
+  it("returns null when the target is inside the room", () => {
+    expect(extendVertexBay(rectangle(), { x: 0, y: 0 }, { x: 1000, y: 1000 })).toBeNull();
+  });
+
+  it("returns null when the bay would shorten a wall below 300mm", () => {
+    // dragging mostly along the incoming vertical wall leaves w4 only 100mm long
+    expect(extendVertexBay(rectangle(), { x: 0, y: 0 }, { x: -600, y: 2900 })).toBeNull();
   });
 });
