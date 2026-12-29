@@ -351,6 +351,7 @@ export default function App() {
               dark={theme === "dark"}
               onSelect={actions.select}
               onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+              onRotateCommit={(id, deg) => actions.updateFurniture(id, { rotationDeg: deg }, true)}
             />
           </Suspense>
         )}
