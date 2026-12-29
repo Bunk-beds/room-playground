@@ -63,6 +63,10 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
   const [ceilingMm, setCeilingMm] = useState(2400);
   const [resetTick, setResetTick] = useState(0);
   const [webglError, setWebglError] = useState<string | null>(null);
+  // Keep the camera where the user left it across scene rebuilds (selecting an
+  // item, editing the plan, toggling theme); only the Reset camera button re-frames.
+  const camRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const lastResetRef = useRef(0);
 
   // Keep latest callbacks in refs so the Three.js scene doesn't tear down on prop changes
   const cbRef = useRef({ onSelect, onMoveCommit, onRotateCommit, snapEnabled });
@@ -165,8 +169,15 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const dropAt = (xMm: number, yMm: number) =>
       (Math.tan(slopeRad) * ((xMm - cxMm) * ux + (yMm - czMm) * uz)) / M;
 
-    camera.position.set(cx + span * 1.15, span * 0.95, cz + span * 1.15);
-    controls.target.set(cx, 0.7, cz);
+    const resetRequested = resetTick !== lastResetRef.current;
+    lastResetRef.current = resetTick;
+    if (!resetRequested && camRef.current) {
+      camera.position.copy(camRef.current.pos);
+      controls.target.copy(camRef.current.target);
+    } else {
+      camera.position.set(cx + span * 1.15, span * 0.95, cz + span * 1.15);
+      controls.target.set(cx, 0.7, cz);
+    }
     controls.update();
 
     // Lighting
@@ -515,11 +526,14 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const animate = () => {
       raf = requestAnimationFrame(animate);
       controls.update();
+      // e2e hook: camera position must survive selection / plan edits.
+      (window as unknown as { __rpCam3d?: number[] }).__rpCam3d = camera.position.toArray();
       renderer.render(scene, camera);
     };
     animate();
 
     return () => {
+      camRef.current = { pos: camera.position.clone(), target: controls.target.clone() };
       cancelAnimationFrame(raf);
       ro.disconnect();
       host.removeEventListener("pointerdown", onPointerDown, { capture: true });

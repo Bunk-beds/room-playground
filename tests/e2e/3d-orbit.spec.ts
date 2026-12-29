@@ -41,4 +41,33 @@ test.describe("3D camera orbit", () => {
     await dragOnCanvas(page, 0.5, 0.5); // grab furniture (select / move) first
     await expectOrbit(page, 0.25, 0.25, "orbit after furniture grab");
   });
+
+  test("selecting furniture does not snap the camera back", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
+    await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await page.getByRole("button", { name: "Close catalog" }).click();
+    await page.getByRole("button", { name: "3D View" }).click();
+    const canvas = page.locator('div[aria-label="3D Three.js room view"] canvas');
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1_000);
+
+    await dragOnCanvas(page, 0.25, 0.25); // orbit away from the default camera
+    await page.waitForTimeout(1500); // let OrbitControls damping settle fully
+    const camBefore = await page.evaluate(() => (window as unknown as { __rpCam3d: number[] }).__rpCam3d);
+
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error("3D canvas has no bounding box");
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(page.getByLabel("Rotation angle in degrees")).toBeVisible();
+
+    const camAfter = await page.evaluate(() => (window as unknown as { __rpCam3d: number[] }).__rpCam3d);
+    const [bx = 0, by = 0, bz = 0] = camBefore;
+    const [ax = 0, ay = 0, az = 0] = camAfter;
+    const drift = Math.hypot(ax - bx, ay - by, az - bz);
+    expect(drift).toBeLessThan(0.05);
+  });
 });
