@@ -441,8 +441,8 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         const mesh = hits[0]!.object as THREE.Mesh;
         // ponytail: select deferred to pointerup — selecting here changed
         // selectedId, which rebuilt the scene mid-drag and dropped `dragging`.
-        if (mesh.userData.instanceId === selectedId) {
-          // Already selected: horizontal drag rotates (yaws) instead of moving.
+        if (e.shiftKey || e.altKey) {
+          // Modifier held: horizontal drag yaws the item instead of moving it.
           const startDeg = (mesh.userData.item as { rotationDeg: number }).rotationDeg;
           dragging = { mesh, moved: false, rot: { startDeg, startClientX: e.clientX, deg: startDeg } };
         } else if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
@@ -557,8 +557,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
           />
         </label>
         <span className="small">
-          Drag empty space to orbit · Scroll to zoom · Drag furniture to move · Drag selected furniture sideways to
-          rotate
+          Drag empty space to orbit · Scroll to zoom · Drag furniture to move · Shift-drag furniture to rotate
         </span>
       </div>
     </div>

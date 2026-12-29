@@ -220,7 +220,17 @@ export function RoomCanvas({
     });
     ro.observe(el);
     setSize({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
+    // Safari on macOS zooms the whole page on trackpad pinch and fires `gesture*`
+    // events instead of wheel; block that so pinching over the canvas never
+    // blows up the UI (items "get really big") while dragging/navigating.
+    const preventGesture = (e: Event) => e.preventDefault();
+    el.addEventListener("gesturestart", preventGesture);
+    el.addEventListener("gesturechange", preventGesture);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("gesturestart", preventGesture);
+      el.removeEventListener("gesturechange", preventGesture);
+    };
   }, []);
 
   // Refit when the room topology changes (preset/board switch, add/remove vertex),

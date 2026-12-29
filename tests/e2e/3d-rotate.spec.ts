@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("dragging selected furniture sideways rotates it and commits to the plan", async ({ page }) => {
+test("3D: shift-drag rotates the item; plain drag moves it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "+ Add furniture" }).click();
   await page.getByRole("button", { name: /MALM bed/i }).first().click();
@@ -23,11 +23,13 @@ test("dragging selected furniture sideways rotates it and commits to the plan", 
   await expect(angle).toBeVisible();
   const before = await angle.inputValue();
 
-  // Horizontal drag on the selected item yaws it; release commits.
+  // Shift-drag on the item yaws it; release commits.
+  await page.keyboard.down("Shift");
   await page.mouse.move(fx, fy);
   await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(fx + i * 15, fy);
   await page.mouse.up();
+  await page.keyboard.up("Shift");
   await page.waitForTimeout(500);
 
   await expect(angle).not.toHaveValue(before);
@@ -35,4 +37,21 @@ test("dragging selected furniture sideways rotates it and commits to the plan", 
   expect(Number.isInteger(after)).toBe(true);
   expect(after).toBeGreaterThanOrEqual(0);
   expect(after).toBeLessThanOrEqual(359);
+
+  // Plain drag moves the item and leaves the rotation unchanged.
+  const posBefore = await page.evaluate(() => {
+    const f = window.__rpPlan!.furniture[0]!;
+    return { x: f.xMm, y: f.yMm, angle: f.rotationDeg };
+  });
+  await page.mouse.move(fx, fy);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(fx + i * 10, fy + i * 4);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const posAfter = await page.evaluate(() => {
+    const f = window.__rpPlan!.furniture[0]!;
+    return { x: f.xMm, y: f.yMm, angle: f.rotationDeg };
+  });
+  expect(posAfter.angle).toBe(posBefore.angle);
+  expect(posAfter.x !== posBefore.x || posAfter.y !== posBefore.y).toBe(true);
 });
