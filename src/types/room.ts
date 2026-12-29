@@ -147,6 +147,7 @@ export const DesignSchema = z.object({
   doorColor: HexColorSchema.default("#f5f1e8"),
   // Explicit accent-wall colour (no derived tones — the user picks it).
   accentColor: HexColorSchema.default("#9fb3c8"),
+  skirtingMm: z.number().int().min(0).max(50).default(15),
 });
 export type Design = z.infer<typeof DesignSchema>;
 // Canonical defaults for a plan whose `design` key is entirely absent.

@@ -101,6 +101,22 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
           <span className="design-label">Door color</span>
           <SwatchRow colors={DESIGN_PRESETS.doorColors} value={design.doorColor} label="Door color" onSelect={(doorColor) => onDesign({ doorColor })} />
         </div>
+        <div className="field">
+          <span className="design-label" id="dp-skirting">Skirting</span>
+          {/* Same inline-flex slider pattern as the ceiling slider in Room3DView */}
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <input
+              type="range"
+              min={0}
+              max={50}
+              step={1}
+              value={design.skirtingMm}
+              onChange={(e) => onDesign({ skirtingMm: Number(e.target.value) })}
+              aria-label="Skirting thickness in millimetres"
+            />
+            {design.skirtingMm} mm
+          </label>
+        </div>
       </details>
     </section>
   );

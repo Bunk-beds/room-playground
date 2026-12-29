@@ -559,7 +559,7 @@ export function RoomCanvas({
           const clamped = clampPlacedFurniture(
             { ...item, xMm: snapped.xMm, yMm: snapped.yMm },
             displayPlan,
-            DEFAULT_SKIRTING_MM,
+            displayPlan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM,
           );
           const tx = clamped.xMm;
           const ty = clamped.yMm;
@@ -987,7 +987,8 @@ export function RoomCanvas({
                 let n = { x: -u.y, y: u.x };
                 const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
                 if (!pointInRoom(displayPlan, { x: mid.x + n.x * 100, y: mid.y + n.y * 100 })) n = { x: -n.x, y: -n.y };
-                const d = 80;
+                const d = displayPlan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM;
+                if (d < 1) return null; // no strip when skirting is off
                 return (
                   <Line
                     key={`skirting-${w.wallId}`}
