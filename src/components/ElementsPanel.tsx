@@ -1,10 +1,12 @@
-import { useState } from "react";
 import type { ArchitecturalElement, RoomPlan } from "@/types/room";
 import { formatDimension } from "@/engine/units";
 import { wallLengthMm } from "@/engine/wallEdit";
 
 export interface ElementsPanelProps {
   plan: RoomPlan;
+  /** Shared canvas selection: clicking an element on the canvas selects it here. */
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
   onAddElement: (el: ArchitecturalElement) => void;
   onUpdateElement: (id: string, patch: Partial<ArchitecturalElement>) => void;
   onRemoveElement: (id: string) => void;
@@ -45,8 +47,7 @@ function newElement(type: ArchitecturalElement["type"], plan: RoomPlan): Archite
   return el;
 }
 
-export function ElementsPanel({ plan, onAddElement, onUpdateElement, onRemoveElement }: ElementsPanelProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function ElementsPanel({ plan, selectedId, onSelect, onAddElement, onUpdateElement, onRemoveElement }: ElementsPanelProps) {
   const units = plan.unitsDisplay;
   const elements = plan.architecturalElements;
   const selected = elements.find((el) => el.id === selectedId) ?? null;
@@ -72,7 +73,7 @@ export function ElementsPanel({ plan, onAddElement, onUpdateElement, onRemoveEle
               <button
                 style={{ flex: 1, textAlign: "left", borderColor: el.id === selectedId ? "var(--select)" : undefined }}
                 aria-pressed={el.id === selectedId}
-                onClick={() => setSelectedId(el.id === selectedId ? null : el.id)}
+                onClick={() => onSelect(el.id === selectedId ? null : el.id)}
               >
                 {TYPE_LABEL[el.type]} · {formatDimension(el.widthMm, units)}
               </button>
@@ -80,7 +81,7 @@ export function ElementsPanel({ plan, onAddElement, onUpdateElement, onRemoveEle
                 aria-label={`Remove ${TYPE_LABEL[el.type].toLowerCase()}`}
                 onClick={() => {
                   onRemoveElement(el.id);
-                  if (selectedId === el.id) setSelectedId(null);
+                  if (selectedId === el.id) onSelect(null);
                 }}
               >
                 ×
