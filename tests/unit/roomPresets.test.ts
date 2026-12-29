@@ -4,7 +4,9 @@ import {
   createAlcoveRoom,
   createBayWindowRoom,
   createLShapeRoom,
+  createOpenPlanRoom,
   createRectangleRoom,
+  createStudioRoom,
 } from "@/engine/roomPresets";
 
 const builders = {
@@ -12,6 +14,8 @@ const builders = {
   lShape: createLShapeRoom,
   alcove: createAlcoveRoom,
   bayWindow: createBayWindowRoom,
+  openPlan: createOpenPlanRoom,
+  studio: createStudioRoom,
 };
 
 describe("room presets", () => {
@@ -28,6 +32,14 @@ describe("room presets", () => {
       expect(plan.schemaVersion).toBe(1);
     });
   }
+
+  it("open plan has a pass-through opening and a 27 m² rectangle", () => {
+    const plan = createOpenPlanRoom();
+    expect(plan.architecturalElements.some((e) => e.type === "door" && e.doorType === "opening")).toBe(true);
+    const xs = plan.walls.flatMap((w) => [w.startMm.x, w.endMm.x]);
+    const ys = plan.walls.flatMap((w) => [w.startMm.y, w.endMm.y]);
+    expect((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))).toBe(27_000_000);
+  });
 
   it("L-shape, alcove and bay window are non-rectangular", () => {
     expect(createLShapeRoom().walls.length).toBeGreaterThan(4);

@@ -25,6 +25,8 @@ export function RoomContextPanel({ plan, onPreset, onContext, onUnits }: RoomCon
           <option value="l_shape">L-shape</option>
           <option value="alcove">Alcove</option>
           <option value="bay_window">Bay window</option>
+          <option value="open_plan">Open plan</option>
+          <option value="studio">Studio</option>
         </select>
         <p className="small">Switching a preset replaces walls and openings. Furniture is kept.</p>
       </div>

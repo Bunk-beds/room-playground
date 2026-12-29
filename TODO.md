@@ -35,12 +35,13 @@
 - **Align to wall** (extras wave 1, task-28, f03de88): SelectionBar button; `nearestWall` (placement.ts) + existing `stopAtWall` at the design skirting distance, committed through `updateFurniture`.
 - **Room area label** (extras wave 1, task-29, 150c344): subtle "12.0 m²"-style Text inside the top-left corner of the 2D canvas; `formatArea` in units.ts is the single source of truth shared with the nav stats.
 - **Extend wall toggle** (user bug, task-30, merge after c6ab814): vertex drag no longer auto-cuts bays — plain drag is `moveVertex` only; the orthogonal bay cut is opt-in via the left-rail "Extend wall" toggle (aria-pressed, tooltip), gated in RoomCanvas `extendOnDrag`. 2 e2e specs cover both modes.
-- **Tests**: 200 unit (17 files, ≥85% coverage gate on engine+api), 28 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit, 3D drag-rotate), lint 0 errors, tsc clean.
+- **Room presets** (extras wave 2, task-10): `open_plan` (6000×4500 rectangle with a pass-through `doorType: "opening"` on the right wall) and `studio` (4500×6000 rectangle with entry door + window) in roomPresets.ts, registered in ROOM_PRESETS and the Room shape preset select; schema-validated and covered by unit tests. Dimension snapping to catalogue sizes was skipped: furniture dimensions are read-only (no resize path exists since the UX directive), so the helper would have had no callers (ponytail YAGNI).
+- **Tests**: 217 unit (17 files, ≥85% coverage gate on engine+api), 28 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit, 3D drag-rotate), lint 0 errors, tsc clean.
 - **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core removed; @testing-library/react still flagged in backlog #9).
 
 ## In progress
 
-- (nothing in flight; extras wave 2 — dimension snapping to catalogue sizes, new room presets — waits for lead go)
+- (nothing in flight)
 
 ## Approved, awaiting merge
 
@@ -48,7 +49,7 @@
 
 ## Backlog (priority order)
 
-3. **Feature-rich extras (pick up as time allows)** *(wave 1 in progress: align-to-wall + area label; wave 2 = dimension snapping to catalogue sizes, new room presets)*: door/window on multiple walls per room is done; next candidates = dimension snapping to catalogue items, "align to wall" quick action, room area auto-label, PDF/print export, more presets (open plan, studio, L-shaped).
+3. **Feature-rich extras (pick up as time allows)** *(wave 1 shipped: align-to-wall, area label; wave 2 shipped: open plan + studio presets; dim snapping skipped — no furniture resize path)*: remaining candidates = PDF/print export, more presets (L-shaped already exists), room-type labels.
 4. **Ponytail-audit remainder** (audit/ponytail-audit.md, beyond the in-flight fix tasks): persistence `validateAndClose` helper; lz-string → native CompressionStream (async); shared `clamp`; DesignPanel option lists from DesignSchema `.options`; CATEGORIES alias `.options`; hardcode snapFurniturePosition opts 50/90/60; ShareExportModal double memo; shared 50mm snap lambda; drop `export` on internal-only symbols; drop @testing-library/react dep.
 
 ## Known trade-offs (won't fix unless asked)

@@ -90,11 +90,45 @@ export function createBayWindowRoom(): RoomPlan {
   return basePlan(walls, 0, 3);
 }
 
+export function createOpenPlanRoom(): RoomPlan {
+  const w = 6000;
+  const d = 4500;
+  const walls = wallsFromPoints([
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: w, y: d },
+    { x: 0, y: d },
+  ]);
+  const plan = basePlan(walls, 2, 0);
+  // Pass-through opening on the right wall connects the two zones.
+  plan.architecturalElements.push({
+    id: "opening-1",
+    type: "door",
+    wallId: "w2",
+    offsetMm: Math.round((d - 1400) / 2),
+    widthMm: 1400,
+    doorType: "opening",
+  });
+  return plan;
+}
+
+export function createStudioRoom(): RoomPlan {
+  const walls = wallsFromPoints([
+    { x: 0, y: 0 },
+    { x: 4500, y: 0 },
+    { x: 4500, y: 6000 },
+    { x: 0, y: 6000 },
+  ]);
+  return basePlan(walls, 2, 0);
+}
+
 export const ROOM_PRESETS = {
   rectangle: createRectangleRoom,
   l_shape: createLShapeRoom,
   alcove: createAlcoveRoom,
   bay_window: createBayWindowRoom,
+  open_plan: createOpenPlanRoom,
+  studio: createStudioRoom,
 } as const;
 
 export type RoomPresetKey = keyof typeof ROOM_PRESETS;
