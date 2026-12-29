@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
 import Konva from "konva";
 import type { ArchitecturalElement, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
-import { nearestObstacleGap, nearestWallGap } from "@/engine/measure";
+import { nearestObstacleGap, nearestWallGap, roomAreaMm2 } from "@/engine/measure";
 import {
   doorSwingPolygon,
   pillarPolygon,
@@ -21,7 +21,7 @@ import {
 import { addVertexAt, extendVertexBay, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
 import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
 import { clampPlacedFurniture, DEFAULT_SKIRTING_MM } from "@/engine/placement";
-import { displayToMm, formatDimension } from "@/engine/units";
+import { displayToMm, formatArea, formatDimension } from "@/engine/units";
 import { FurnitureShape } from "./FurnitureArt";
 
 const PALETTES = {
@@ -1006,6 +1006,31 @@ export function RoomCanvas({
                 );
               })}
             </Group>
+            {/* floor area reference mark inside the top-left corner; below furniture so
+                drags still hit items first. Canvas text has no font-variant-numeric,
+                so tabular digits are not expressible here; the fixed-decimal area
+                string barely changes width anyway. */}
+            {(() => {
+              const areaMm2 = roomAreaMm2(displayPlan);
+              if (displayPlan.walls.length === 0 || areaMm2 <= 0) return null;
+              // top-left interior corner, not the centroid: the centroid sits
+              // under the empty-room hint and under center-placed furniture
+              const vs = roomVertices(displayPlan);
+              const minX = Math.min(...vs.map((v) => v.x));
+              const minY = Math.min(...vs.map((v) => v.y));
+              return (
+                <Text
+                  x={minX + 400}
+                  y={minY + 400}
+                  text={formatArea(plan.unitsDisplay, areaMm2)}
+                  fontSize={64}
+                  fill={pal.label}
+                  opacity={0.65}
+                  align="center"
+                  listening={false}
+                />
+              );
+            })()}
             {displayPlan.walls.map((w) => (
               <Line
                 key={w.wallId}

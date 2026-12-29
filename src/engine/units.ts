@@ -5,6 +5,13 @@ export function displayToMm(value: number, units: DisplayUnits): number {
   return Math.round(mm);
 }
 
+/** Floor area in mm² as display text, one decimal (e.g. "12.0 m²"). */
+export function formatArea(units: DisplayUnits, areaMm2: number): string {
+  return units === "ft_in"
+    ? `${(areaMm2 / 92903.04).toFixed(1)} ft²`
+    : `${(areaMm2 / 1e6).toFixed(1)} m²`;
+}
+
 export function formatDimension(mm: number, units: DisplayUnits): string {
   if (units === "cm") return `${Math.round(mm / 10)} cm`;
   if (units === "m") return `${(mm / 1000).toFixed(2)} m`;

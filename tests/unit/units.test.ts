@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayToMm, formatDimension } from "@/engine/units";
+import { displayToMm, formatArea, formatDimension } from "@/engine/units";
 
 describe("unit conversion", () => {
   it("converts mm to and from centimetres", () => {
@@ -33,5 +33,20 @@ describe("formatDimension", () => {
 
   it("drops the inch mark for whole feet", () => {
     expect(formatDimension(304.8, "ft_in")).toBe("1′");
+  });
+});
+
+describe("formatArea", () => {
+  it("formats square metres with one decimal", () => {
+    expect(formatArea("m", 12_000_000)).toBe("12.0 m²");
+    expect(formatArea("cm", 1_234_567)).toBe("1.2 m²");
+  });
+
+  it("formats square feet for ft_in", () => {
+    expect(formatArea("ft_in", 929_030.4)).toBe("10.0 ft²");
+  });
+
+  it("renders zero area", () => {
+    expect(formatArea("m", 0)).toBe("0.0 m²");
   });
 });
