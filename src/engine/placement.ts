@@ -43,6 +43,20 @@ function closestOnSegment(p: Pt, a: Pt, b: Pt): { point: Pt; dist: number } {
   return { point, dist: Math.hypot(p.x - point.x, p.y - point.y) };
 }
 
+/** Wall segment closest to the item's center point, or null when there are no walls. */
+export function nearestWall(plan: RoomPlan, item: PlacedFurniture): RoomWall | null {
+  let best: RoomWall | null = null;
+  let bestDist = Infinity;
+  for (const w of plan.walls) {
+    const d = closestOnSegment({ x: item.xMm, y: item.yMm }, w.startMm, w.endMm).dist;
+    if (d < bestDist) {
+      bestDist = d;
+      best = w;
+    }
+  }
+  return best;
+}
+
 /**
  * Move the item (rotation unchanged) so its rotation-aware bounding polygon
  * lies fully inside the room, keeping every corner at least `skirtingMm`

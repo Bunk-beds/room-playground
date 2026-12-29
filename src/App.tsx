@@ -5,6 +5,7 @@ import { detectCollisions, roomCentroid } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
 import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
+import { DEFAULT_SKIRTING_MM, nearestWall, stopAtWall } from "@/engine/placement";
 import {
   deleteBoard,
   decodePlanFromHash,
@@ -361,6 +362,17 @@ export default function App() {
             units={plan.unitsDisplay}
             onRotate={(delta) => actions.rotateFurniture(selected.instanceId, delta)}
             onSetRotation={(deg) => actions.updateFurniture(selected.instanceId, { rotationDeg: deg }, true)}
+            onAlignWall={() => {
+              const wall = nearestWall(plan, selected);
+              if (!wall) return;
+              const result = stopAtWall(
+                selected,
+                wall,
+                plan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM,
+                plan.design,
+              );
+              actions.updateFurniture(selected.instanceId, result, true);
+            }}
             onDuplicate={() => {
               const copy: PlacedFurniture = {
                 ...selected,

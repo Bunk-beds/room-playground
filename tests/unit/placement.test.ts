@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlacedFurniture } from "@/types/room";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import { furnitureCorners, pointInRoom } from "@/engine/geometry";
-import { clampPlacedFurniture, stopAtWall } from "@/engine/placement";
+import { clampPlacedFurniture, nearestWall, stopAtWall } from "@/engine/placement";
 
 // 4000 x 3000 rectangle, walls start at (0,0).
 function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
@@ -107,6 +107,35 @@ describe("stopAtWall", () => {
         rotationDeg: 0,
       });
     }
+  });
+});
+
+describe("nearestWall", () => {
+  // Walls of createRectangleRoom: w1 top (y=0), w2 right (x=4000), w3 bottom (y=3000), w4 left (x=0).
+  it("picks the closest of the 4 walls for items near each", () => {
+    const plan = createRectangleRoom();
+    expect(nearestWall(plan, item({ xMm: 2000, yMm: 100 }))?.wallId).toBe("w1");
+    expect(nearestWall(plan, item({ xMm: 3900, yMm: 1500 }))?.wallId).toBe("w2");
+    expect(nearestWall(plan, item({ xMm: 2000, yMm: 2900 }))?.wallId).toBe("w3");
+    expect(nearestWall(plan, item({ xMm: 100, yMm: 1500 }))?.wallId).toBe("w4");
+  });
+
+  it("returns null for a plan with no walls", () => {
+    const plan = { ...createRectangleRoom(), walls: [] };
+    expect(nearestWall(plan, item())).toBeNull();
+  });
+
+  it("nearest wall + stopAtWall snaps flush at the skirting distance on all four sides", () => {
+    const plan = createRectangleRoom();
+    const snapped = (xMm: number, yMm: number) => {
+      const placed = item({ xMm, yMm });
+      return stopAtWall(placed, nearestWall(plan, placed)!);
+    };
+    // bed: 1600 wide x 2000 deep, skirting 15
+    expect(snapped(2000, 100).yMm).toBe(1015); // top wall
+    expect(snapped(3900, 1500).xMm).toBe(4000 - 815); // right wall
+    expect(snapped(2000, 2900).yMm).toBe(3000 - 1015); // bottom wall
+    expect(snapped(100, 1500).xMm).toBe(815); // left wall
   });
 });
 
