@@ -1,19 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-/** Screen position of a room-space (mm) point, derived from the live canvas
- *  transform (same pattern as planner.spec.ts). */
-async function mmToScreen(page: import("@playwright/test").Page, mmX: number, mmY: number) {
-  const canvas = page.locator("canvas").first();
-  const box = (await canvas.boundingBox())!;
-  const view = await page.evaluate(() => window.__rpView!);
-  return {
-    x: box.x + view.x + mmX * view.scale,
-    y: box.y + view.y + mmY * view.scale,
-  };
-}
-
-const wallCount = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.__rpPlan!.walls.length);
+import { mmToScreen, wallCount } from "./helpers";
 
 /** Default room is 4000x3000mm; split the right wall at its midpoint. */
 async function splitRightWall(page: import("@playwright/test").Page) {

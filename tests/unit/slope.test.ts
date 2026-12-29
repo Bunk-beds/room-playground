@@ -9,29 +9,15 @@ import {
   slopeOverhangMm,
   slopeRad,
 } from "@/engine/slope";
+import { makeItem } from "./helpers";
 
 const flat = { floorSlopeDeg: 0, floorSlopeAxis: "x" as const };
 const tiltedX = { floorSlopeDeg: 10, floorSlopeAxis: "x" as const };
 const tiltedY = { floorSlopeDeg: 10, floorSlopeAxis: "y" as const };
 const s = (10 * Math.PI) / 180;
 
-function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
-  return {
-    instanceId: "f1",
-    catalogId: null,
-    label: "Wardrobe",
-    category: "wardrobe",
-    layer: "obstacle",
-    xMm: 2000,
-    yMm: 1500,
-    widthMm: 1600,
-    depthMm: 600,
-    heightMm: 2000,
-    rotationDeg: 0,
-    frontClearanceMm: 0,
-    ...over,
-  };
-}
+const item = (over: Partial<PlacedFurniture> = {}) =>
+  makeItem({ label: "Wardrobe", category: "wardrobe", widthMm: 1600, heightMm: 2000, ...over });
 
 describe("slopeRad / descentUnit", () => {
   it("converts degrees to radians", () => {

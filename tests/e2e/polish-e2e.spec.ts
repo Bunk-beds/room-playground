@@ -1,14 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** Add the first catalog item (a MALM bed) and close the sheet; it stays selected. */
-async function addFirstCatalogItem(page: Page) {
-  await page.getByRole("button", { name: "+ Add furniture" }).click();
-  await page.getByRole("button", { name: /MALM bed/i }).first().click();
-  await page.getByRole("button", { name: "Close catalog" }).click();
-  await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
-}
-
-const furniture = (page: Page) => page.evaluate(() => window.__rpPlan!.furniture);
+import { expect, test } from "@playwright/test";
+import { addCatalogItem, furniture } from "./helpers";
 
 test.describe("polish interactions", () => {
   test.beforeEach(async ({ page }) => {
@@ -17,7 +8,8 @@ test.describe("polish interactions", () => {
   });
 
   test("arrow keys nudge the selected item by 50mm with snap on", async ({ page }) => {
-    await addFirstCatalogItem(page);
+    await addCatalogItem(page);
+    await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
     const [item] = await furniture(page);
     expect(item!.label).toMatch(/MALM bed/i);
 
@@ -40,7 +32,8 @@ test.describe("polish interactions", () => {
   });
 
   test("Ctrl+D duplicates the selected item", async ({ page }) => {
-    await addFirstCatalogItem(page);
+    await addCatalogItem(page);
+    await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
     expect((await furniture(page)).length).toBe(1);
 
     await page.keyboard.press("Control+d");
@@ -52,7 +45,8 @@ test.describe("polish interactions", () => {
   });
 
   test("toasts announce Added and Removed", async ({ page }) => {
-    await addFirstCatalogItem(page);
+    await addCatalogItem(page);
+    await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: /Added/ })).toBeVisible();
 
     await page.keyboard.press("Delete");
@@ -74,7 +68,8 @@ test.describe("polish interactions", () => {
     await expect(hint).toBeVisible();
     expect((await furniture(page)).length).toBe(0);
 
-    await addFirstCatalogItem(page);
+    await addCatalogItem(page);
+    await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
     await expect(hint).toBeHidden();
   });
 });

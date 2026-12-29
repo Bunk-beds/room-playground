@@ -2,23 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import type { PlacedFurniture, RoomPlan } from "@/types/room";
 import { floorCoverage, nearestObstacleGap, nearestWallGap, roomAreaMm2, segSegClosest } from "@/engine/measure";
+import { makeItem } from "./helpers";
 
-function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
-  return {
-    instanceId: "f1",
-    catalogId: null,
-    label: "Test item",
-    category: "table",
-    layer: "obstacle",
-    xMm: 2000,
-    yMm: 1500,
-    widthMm: 800,
-    depthMm: 800,
-    rotationDeg: 0,
-    frontClearanceMm: 0,
-    ...over,
-  };
-}
+const item = (over: Partial<PlacedFurniture> = {}) =>
+  makeItem({ category: "table", widthMm: 800, depthMm: 800, ...over });
 
 describe("segSegClosest", () => {
   it("measures perpendicular distance between parallel segments", () => {

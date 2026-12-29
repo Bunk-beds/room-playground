@@ -3,24 +3,11 @@ import type { PlacedFurniture } from "@/types/room";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import { furnitureCorners, pointInRoom } from "@/engine/geometry";
 import { clampPlacedFurniture, nearestWall, stopAtWall } from "@/engine/placement";
+import { makeItem } from "./helpers";
 
 // 4000 x 3000 rectangle, walls start at (0,0).
-function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
-  return {
-    instanceId: "f1",
-    catalogId: null,
-    label: "Bed",
-    category: "bed",
-    layer: "obstacle",
-    xMm: 2000,
-    yMm: 1500,
-    widthMm: 1600,
-    depthMm: 2000,
-    rotationDeg: 0,
-    frontClearanceMm: 0,
-    ...over,
-  };
-}
+const item = (over: Partial<PlacedFurniture> = {}) =>
+  makeItem({ label: "Bed", category: "bed", widthMm: 1600, depthMm: 2000, ...over });
 
 describe("clampPlacedFurniture", () => {
   it("is a no-op when already inside with skirting margin", () => {

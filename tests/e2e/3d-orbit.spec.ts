@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addCatalogItem } from "./helpers";
 
 async function dragOnCanvas(page: Page, fx: number, fy: number) {
   const canvas = page.locator('div[aria-label="3D Three.js room view"] canvas');
@@ -32,9 +33,7 @@ test.describe("3D camera orbit", () => {
 
   test("orbit still works after grabbing furniture", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await page.getByRole("button", { name: /MALM bed/i }).first().click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    await addCatalogItem(page);
     await page.getByRole("button", { name: "3D View" }).click();
     await expect(page.locator('div[aria-label="3D Three.js room view"] canvas')).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(1_000);
@@ -44,9 +43,7 @@ test.describe("3D camera orbit", () => {
 
   test("selecting furniture does not snap the camera back", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await page.getByRole("button", { name: /MALM bed/i }).first().click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    await addCatalogItem(page);
     await page.getByRole("button", { name: "3D View" }).click();
     const canvas = page.locator('div[aria-label="3D Three.js room view"] canvas');
     await expect(canvas).toBeVisible({ timeout: 10_000 });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { PlacedFurniture } from "@/types/room";
 import {
   clearanceCorners,
   detectCollisions,
@@ -13,23 +12,7 @@ import {
   segmentIntersectsPolygon,
 } from "@/engine/geometry";
 import { createRectangleRoom } from "@/engine/roomPresets";
-
-function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
-  return {
-    instanceId: "f1",
-    catalogId: null,
-    label: "Test item",
-    category: "desk",
-    layer: "obstacle",
-    xMm: 2000,
-    yMm: 1500,
-    widthMm: 1200,
-    depthMm: 600,
-    rotationDeg: 0,
-    frontClearanceMm: 0,
-    ...over,
-  };
-}
+import { makeItem as item } from "./helpers";
 
 describe("furnitureCorners", () => {
   it("builds an axis-aligned rectangle at rotation 0", () => {
