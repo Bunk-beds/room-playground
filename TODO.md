@@ -4,7 +4,7 @@
 > New agent picking this up? Read this file first, then `git log --oneline -10`, then the team task board.
 > Design decisions below are locked unless the user changes them — don't re-litigate.
 
-**Last updated:** 2026-12-25 · **main:** see `git log` (living doc — SHAs drift)
+**Last updated:** 2026-12-29 · **main:** see `git log` (living doc — SHAs drift)
 
 ---
 
@@ -27,7 +27,8 @@
 - **UI overhaul (task-21, 61047ef)**: architectural-drafting-studio look — warm paper palette + single teal accent, translucent blurred floating rails, 48px nav with joined-pill segmented 2D/3D control and Share/Export moved into nav (right rail = Undo/Redo), inspector as collapsible spec-titled cards (Room Context / Design & Materials / Doors & Windows / Layout Score), tabular-nums dimensions/angles/scores, SelectionBar danger-hover Delete; all aria-labels and e2e selectors preserved.
 - **Gap-measure pill polish (task-22, 16a3bfa)**: dimension labels dead-center in the pill (Konva Text width/height/align/verticalAlign), compact pill geometry, 1.5-screen-px crisp stroke at any zoom, theme-aware fill — verified light+dark via read_image.
 - **3D orbit drag fix (task-20, 181342e)**: furniture grab no longer kills the drag (select deferred to pointerup — selecting mid-press rebuilt the scene and dropped `dragging`); capture-phase hit test on the host disables OrbitControls before its bubble-phase listener starts a rotate; pointercancel resets enabled. Permanent e2e `tests/e2e/3d-orbit.spec.ts` (empty-space orbit + orbit-after-furniture-grab, pixel-diff).
-- **Tests**: 180 unit (16 files, ≥85% coverage gate on engine+api), 27 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit), lint 0 errors, tsc clean.
+- **Game-style drag rotation (3D)** (backlog #1, task-23, 620215e): horizontal drag on an already-selected furniture item yaws it live in Room3DView, integer rotationDeg (0-359) committed on release via `onRotateCommit` → `updateFurniture`; unselected items keep drag-to-move; no commit when the rounded angle is unchanged. Permanent e2e `tests/e2e/3d-rotate.spec.ts`.
+- **Tests**: 180 unit (16 files, ≥85% coverage gate on engine+api), 28 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit, 3D drag-rotate), lint 0 errors, tsc clean.
 - **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core removed; @testing-library/react still flagged in backlog #9).
 
 ## In progress
@@ -40,7 +41,6 @@
 
 ## Backlog (priority order)
 
-1. **Game-style drag rotation (3D)** — #2 (2D) landed via tasks 16+17, so this is unblocked: horizontal drag on selected furniture = yaw rotate; commit to plan on release.
 2. **Skirting thickness setting**: new `design.skirtingMm` (default 15, range 0–50, slider/number in DesignPanel); placement stop-distance and 2D/3D skirting strip width both read it. Stop logic already shipped in `placement.ts` (`DEFAULT_SKIRTING_MM`) — this just wires the setting through.
 3. **Slanted house / floor slope** *(user-clarified: houses built at a slant)*: per-room (or per-wall) slope setting — the floor plane tilts, so tall furniture standing on it can't sit fully flush against a wall (wardrobes gap at top or bottom, cabinets sit further off the wall on one side than the other). Implementation shape: `design.floorSlopeDeg` + slope axis (which direction the floor falls); collision/placement rules compare furniture top edges against the sloped wall plane instead of assuming square; 3D renders furniture standing on the sloped plane. 2D stays top-down (slope invisible from above) but placement math accounts for it. Glimmer-friendly: mostly engine math + tests.
 4. **Draw-wall tool**: start a wall from any existing vertex and extend outward (bays, alcoves, L/irregular shapes) keeping the loop closed. Free-floating multi-room walls are a schema change — out of scope unless asked.
