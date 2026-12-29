@@ -117,6 +117,26 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
             {design.skirtingMm} mm
           </label>
         </div>
+        <div className="field">
+          <span className="design-label" id="dp-floor-slope">Floor slope</span>
+          {/* Same inline-flex slider pattern as the Skirting field */}
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <input
+              type="range"
+              min={0}
+              max={15}
+              step={0.5}
+              value={design.floorSlopeDeg}
+              onChange={(e) => onDesign({ floorSlopeDeg: Number(e.target.value) })}
+              aria-label="Floor slope in degrees"
+            />
+            {design.floorSlopeDeg}°
+          </label>
+          {/* Axis is meaningless at 0 slope, so the chips only appear once a slope is set */}
+          {design.floorSlopeDeg > 0 && (
+            <ChipRow options={["x", "y"]} value={design.floorSlopeAxis} label="Floor slope axis" onSelect={(v) => onDesign({ floorSlopeAxis: v as Design["floorSlopeAxis"] })} />
+          )}
+        </div>
       </details>
     </section>
   );
