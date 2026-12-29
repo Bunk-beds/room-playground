@@ -44,7 +44,8 @@
 - **Ponytail audit 2, batch A** (task-34, 1f5f2e5): shared test helpers — `tests/unit/helpers.ts` makeItem, `tests/unit/apiHelpers.ts` (makeRequest/mockLlm/mockTurnstile/env), `tests/e2e/helpers.ts` (mmToScreen/addCatalogItem/wallCount/furniture getters); net -170 test lines. Single-consumer or deliberately-different harness code left in place.
 - **Ponytail audit 2, batch B** (task-33, e95145d): the canvas floating element inspector is gone; ElementsPanel is the single element editor and is now selection-parity with the canvas (controlled `selectedId`/`onSelect`), covered by `tests/e2e/element-inspector.spec.ts`.
 - **Tests**: 210 unit (17 files, ≥85% coverage gate on engine+api), 32 Playwright e2e (desktop+tablet touch, CUJ 1–3, boards, catalog, touch targets, 3D orbit, 3D drag-rotate, element selection parity), lint 0 errors, tsc clean.
-- **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core removed; @testing-library/react still flagged in backlog #9).
+- **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core and @testing-library/react removed).
+- **Ponytail audit 2 cleanup batch** (task-39, 2078ae2): shared `clamp` in geometry.ts replaces four hand-rolled clamps (fengShuiRules, api/analyze, ElementsPanel, designTextures byte-clamp); `export` dropped on internal-only symbols (SnapResult, RoomStoreState, WallSpan, CollisionKind, segmentsIntersect, wallById, ENGINE_VERSION, sideClearanceMm, canonicalId, FurnitureShapeProps, named Room3DView); dead files gone (tests/fixtures/catalog.json, tracked .api-dev.log/.vite-dev.log + `*.log` gitignore); stale vite.config entries removed (*.test.tsx glob, api/node-shims.d.ts coverage exclude); Room3DView now imports `normalizeDeg` from elementEdit and `slopeRad` from slope.ts. lz-string → CompressionStream stays REJECTED (lead: sync hash contract load-bearing at startup + e2e).
 
 ## In progress
 
@@ -57,7 +58,7 @@
 ## Backlog (priority order)
 
 3. **Feature-rich extras (pick up as time allows)** *(wave 1 shipped: align-to-wall, area label; wave 2 shipped: open plan + studio presets; dim snapping skipped — no furniture resize path)*: remaining candidates = PDF/print export, more presets (L-shaped already exists), room-type labels.
-4. **Ponytail-audit remainder** (audit/ponytail-audit-2.md items 10/15, orchestrator post-merge): shared `clamp` for the four hand-rolled clamps; drop `export` on internal-only symbols; drop @testing-library/react dep; remove tests/fixtures/catalog.json + tracked .api-dev.log/.vite-dev.log + stale vite.config.ts entries (*.test.tsx glob, api/node-shims.d.ts coverage exclude); Room3DView: import `normalizeDeg` from elementEdit and use slope.ts `slopeRad` instead of local copies. lz-string → CompressionStream REJECTED by lead (sync hash contract load-bearing at startup + e2e).
+4. **Ponytail-audit remainder**: DONE (cleanup batch, task-39). lz-string → CompressionStream stays REJECTED by lead (sync hash contract load-bearing at startup + e2e).
 
 ## Known trade-offs (won't fix unless asked)
 
