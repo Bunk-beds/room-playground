@@ -1,4 +1,4 @@
-import { furnitureCorners, pointInPolygon, type Pt } from "@/engine/geometry";
+import { furnitureCorners, interiorNormal, pointInPolygon, roomPolygon, wallUnit, type Pt } from "@/engine/geometry";
 import { silhouetteCorners } from "@/engine/slope";
 import type { Design, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 
@@ -15,23 +15,6 @@ interface PlacementResult {
   xMm: number;
   yMm: number;
   rotationDeg: number;
-}
-
-function roomPolygon(plan: RoomPlan): Pt[] {
-  return plan.walls.map((w) => ({ x: w.startMm.x, y: w.startMm.y }));
-}
-
-function wallUnit(w: RoomWall): Pt {
-  const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y) || 1;
-  return { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
-}
-
-/** Unit normal pointing into the room interior (same probe trick as geometry.wallSpan). */
-export function interiorNormal(plan: RoomPlan, w: RoomWall, poly: Pt[]): Pt {
-  const u = wallUnit(w);
-  const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
-  const n1 = { x: -u.y, y: u.x };
-  return pointInPolygon({ x: mid.x + n1.x * 50, y: mid.y + n1.y * 50 }, poly) ? n1 : { x: -n1.x, y: -n1.y };
 }
 
 function closestOnSegment(p: Pt, a: Pt, b: Pt): { point: Pt; dist: number } {
@@ -77,7 +60,7 @@ export function clampPlacedFurniture(
   const unchanged: PlacementResult = { xMm: item.xMm, yMm: item.yMm, rotationDeg: item.rotationDeg };
   if (isPlacementExempt(item)) return unchanged;
   const poly = roomPolygon(plan);
-  const walls = plan.walls.map((w) => ({ wall: w, normal: interiorNormal(plan, w, poly) }));
+  const walls = plan.walls.map((w) => ({ wall: w, normal: interiorNormal(plan, w) }));
   let x = item.xMm;
   let y = item.yMm;
   let changed = false;

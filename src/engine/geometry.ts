@@ -53,12 +53,13 @@ export function clearanceCorners(item: PlacedFurniture): Pt[] | null {
   );
 }
 
-function roomPts(plan: RoomPlan): Pt[] {
+/** Room outline polygon, taken from the wall start points. */
+export function roomPolygon(plan: RoomPlan): Pt[] {
   return plan.walls.map((w) => ({ x: w.startMm.x, y: w.startMm.y }));
 }
 
 export function pointInRoom(plan: RoomPlan, pt: Pt): boolean {
-  return pointInPolygon(pt, roomPts(plan));
+  return pointInPolygon(pt, roomPolygon(plan));
 }
 
 /** Ray-cast point-in-polygon test; points on an edge count as inside. */
@@ -156,17 +157,18 @@ export function wallById(plan: RoomPlan, wallId?: string): RoomWall | undefined 
   return plan.walls.find((w) => w.wallId === wallId);
 }
 
-function wallUnit(w: RoomWall): Pt {
+/** Unit vector along a wall, from start to end. */
+export function wallUnit(w: RoomWall): Pt {
   const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y) || 1;
   return { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
 }
 
 /** Unit normal pointing into the room interior. */
-function interiorNormal(plan: RoomPlan, w: RoomWall): Pt {
+export function interiorNormal(plan: RoomPlan, w: RoomWall): Pt {
   const u = wallUnit(w);
   const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
   const n1 = { x: -u.y, y: u.x };
-  return pointInPolygon({ x: mid.x + n1.x * 50, y: mid.y + n1.y * 50 }, roomPts(plan)) ? n1 : { x: u.y, y: -u.x };
+  return pointInPolygon({ x: mid.x + n1.x * 50, y: mid.y + n1.y * 50 }, roomPolygon(plan)) ? n1 : { x: u.y, y: -u.x };
 }
 
 export function roomCentroid(plan: RoomPlan): Pt {

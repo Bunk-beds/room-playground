@@ -9,7 +9,9 @@ import {
   pointInRoom,
   polygonsOverlap,
   roomCentroid,
+  roomPolygon,
   segmentIntersectsPolygon,
+  wallUnit,
   type Pt,
 } from "./geometry";
 
@@ -191,8 +193,8 @@ function doorWallPoint(
 ): { u: Pt; len: number; mid: Pt } | null {
   const wall = plan.walls.find((w) => w.wallId === door.wallId);
   if (!wall) return null;
+  const u = wallUnit(wall);
   const len = Math.hypot(wall.endMm.x - wall.startMm.x, wall.endMm.y - wall.startMm.y) || 1;
-  const u = { x: (wall.endMm.x - wall.startMm.x) / len, y: (wall.endMm.y - wall.startMm.y) / len };
   const off = (door.offsetMm ?? 0) + door.widthMm / 2;
   return { u, len, mid: { x: wall.startMm.x + u.x * off, y: wall.startMm.y + u.y * off } };
 }
@@ -242,7 +244,7 @@ function headboardBacking(plan: RoomPlan, bed: PlacedFurniture): "solid" | "floa
   let nearest: { wall: RoomWall; perp: number } | null = null;
   for (const w of plan.walls) {
     const len = Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y) || 1;
-    const u = { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
+    const u = wallUnit(w);
     const dx = bestMid.x - w.startMm.x;
     const dy = bestMid.y - w.startMm.y;
     const t = dx * u.x + dy * u.y;
@@ -254,8 +256,7 @@ function headboardBacking(plan: RoomPlan, bed: PlacedFurniture): "solid" | "floa
   if (!nearest || nearest.perp > 150) return "floating";
   // window overlap check on that wall
   const wall = nearest.wall;
-  const wlen = Math.hypot(wall.endMm.x - wall.startMm.x, wall.endMm.y - wall.startMm.y) || 1;
-  const wu = { x: (wall.endMm.x - wall.startMm.x) / wlen, y: (wall.endMm.y - wall.startMm.y) / wlen };
+  const wu = wallUnit(wall);
   const proj = corners.map((c) => (c.x - wall.startMm.x) * wu.x + (c.y - wall.startMm.y) * wu.y);
   const bedMin = Math.min(...proj);
   const bedMax = Math.max(...proj);
@@ -267,7 +268,7 @@ function headboardBacking(plan: RoomPlan, bed: PlacedFurniture): "solid" | "floa
 }
 
 function concaveCorners(plan: RoomPlan): Pt[] {
-  const pts = plan.walls.map((w) => ({ x: w.startMm.x, y: w.startMm.y }));
+  const pts = roomPolygon(plan);
   const out: Pt[] = [];
   const n = pts.length;
   for (let i = 0; i < n; i++) {
