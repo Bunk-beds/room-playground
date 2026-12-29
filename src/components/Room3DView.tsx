@@ -4,7 +4,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { FurnitureCategory, RoomPlan } from "@/types/room";
 import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { interiorNormal, roomCentroid, roomPolygon, wallSpan } from "@/engine/geometry";
-import { floorDropMm } from "@/engine/slope";
+import { floorDropMm, slopeRad } from "@/engine/slope";
+import { normalizeDeg } from "@/engine/elementEdit";
 import { DEFAULT_SKIRTING_MM } from "@/engine/placement";
 import { snapMm } from "@/engine/snap";
 import { formatDimension } from "@/engine/units";
@@ -40,7 +41,6 @@ const CAT_HEX: Record<FurnitureCategory, number> = {
 const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
 const ROTATE_DEG_PER_PX = 0.4; // drag sensitivity for selected-furniture rotation (tunable knob)
-const normalizeDeg = (d: number) => ((d % 360) + 360) % 360;
 
 const GLASS_STYLE: Record<"clear" | "tinted" | "frosted", { color: number; opacity: number; roughness: number }> = {
   clear: { color: 0xdfe9f0, opacity: 0.15, roughness: 0.05 },
@@ -60,7 +60,7 @@ export interface Room3DViewProps {
   onRotateCommit: (id: string, rotationDeg: number) => void;
 }
 
-export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommit, onRotateCommit }: Room3DViewProps) {
+function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommit, onRotateCommit }: Room3DViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ceilingMm, setCeilingMm] = useState(2400);
   const [resetTick, setResetTick] = useState(0);
@@ -158,12 +158,12 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     // Floor slope: plan x/y map to world x/z; floor drops toward the larger
     // coordinate along the descent axis.
     const slopeDesign = { floorSlopeDeg: design?.floorSlopeDeg ?? 0, floorSlopeAxis: design?.floorSlopeAxis ?? "x" };
-    const slopeRad = ((design?.floorSlopeDeg ?? 0) * Math.PI) / 180;
+    const slopeRadVal = slopeRad(slopeDesign);
     const slopeAxis = design?.floorSlopeAxis ?? "x";
     // World axis perpendicular to descent: descent +x tilts about world Z, descent +z about world X.
     const slopePerp = slopeAxis === "x" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
     // Negative angle about Z drops the +x side; positive angle about X drops the +z side.
-    const slopeTilt = slopeAxis === "x" ? -slopeRad : slopeRad;
+    const slopeTilt = slopeAxis === "x" ? -slopeRadVal : slopeRadVal;
     // Pivot alignment: the tilt pivots on geometry.roomCentroid (mean of wall
     // starts), the same pivot slope.floorDropMm uses, so 3D furniture heights
     // agree with the 2D placement clamp. The old bbox center (cx, cz) differs
@@ -216,7 +216,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
-      if (slopeRad > 0) {
+      if (slopeRadVal > 0) {
         // Tilt the group, not the mesh, about the room centroid so the floor
         // pivot matches dropAt exactly.
         const g = new THREE.Group();
@@ -246,7 +246,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     // Skirting strip width follows the design setting; design may be absent.
     const skirtingM = (design?.skirtingMm ?? DEFAULT_SKIRTING_MM) / M;
     // ponytail: skirting base does not follow the sloped floor; out of scope
-    const skirtingPoly = skirtingM >= 0.001 && slopeRad === 0 ? roomPolygon(plan) : null;
+    const skirtingPoly = skirtingM >= 0.001 && slopeRadVal === 0 ? roomPolygon(plan) : null;
 
     for (const wl of plan.walls) {
       const dx = (wl.endMm.x - wl.startMm.x) / M;
@@ -407,13 +407,13 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const mesh = new THREE.Mesh(geo, mat);
       // On a sloped floor furniture sits on the tilted plane; rugs and mirrors
       // stay flat with a tiny epsilon so they read as floor coverings.
-      const flatOnFloor = slopeRad > 0 && (item.category === "rug" || item.category === "mirror");
-      const baseY = slopeRad > 0
-        ? -dropAt(item.xMm, item.yMm) + (flatOnFloor ? 0.002 : (hMm / (2 * M)) * Math.cos(slopeRad))
+      const flatOnFloor = slopeRadVal > 0 && (item.category === "rug" || item.category === "mirror");
+      const baseY = slopeRadVal > 0
+        ? -dropAt(item.xMm, item.yMm) + (flatOnFloor ? 0.002 : (hMm / (2 * M)) * Math.cos(slopeRadVal))
         : hMm / (2 * M);
       mesh.position.set(item.xMm / M, baseY, item.yMm / M);
       mesh.rotation.y = -(item.rotationDeg * Math.PI) / 180;
-      if (slopeRad > 0 && !flatOnFloor) {
+      if (slopeRadVal > 0 && !flatOnFloor) {
         // Same tilt sign as the floor group so the base sits flush on the plane.
         mesh.rotateOnWorldAxis(slopePerp, slopeTilt);
       }

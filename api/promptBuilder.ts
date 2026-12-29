@@ -1,6 +1,6 @@
 import type { DeterministicResult, RoomPlan } from "@/types/room";
 
-export function canonicalId(furniture: RoomPlan["furniture"], index: number): string {
+function canonicalId(furniture: RoomPlan["furniture"], index: number): string {
   const item = furniture[index];
   return `${item?.category}_${index + 1}`;
 }

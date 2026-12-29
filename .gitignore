@@ -12,3 +12,6 @@ test-results/
 coverage/
 .shots/
 audit/*.png
+
+# dev server logs
+*.log

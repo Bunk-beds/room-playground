@@ -12,7 +12,7 @@ export interface SnapGuide {
   kind: "wall" | "align";
 }
 
-export interface SnapResult {
+interface SnapResult {
   xMm: number;
   yMm: number;
   guides: SnapGuide[];

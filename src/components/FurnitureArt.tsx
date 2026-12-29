@@ -1,7 +1,7 @@
 import { Circle, Group, Line, Rect } from "react-konva";
 import type { FurnitureCategory } from "@/types/room";
 
-export interface FurnitureShapeProps {
+interface FurnitureShapeProps {
   category: FurnitureCategory;
   widthMm: number;
   depthMm: number;

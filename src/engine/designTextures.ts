@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Design } from "@/types/room";
+import { clamp } from "@/engine/geometry";
 
 // Procedural CanvasTexture factories for plan.design patterns. Pure: they only
 // draw on a canvas and wrap it; testable headless by stubbing getContext("2d").
@@ -9,10 +10,9 @@ const SIZE = 256;
 /** Lighten/darken a #rrggbb color by delta per channel (clamped). */
 function shade(hex: string, delta: number): string {
   const n = parseInt(hex.slice(1), 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, v));
-  const r = clamp((n >> 16) + delta);
-  const g = clamp(((n >> 8) & 0xff) + delta);
-  const b = clamp((n & 0xff) + delta);
+  const r = clamp((n >> 16) + delta, 0, 255);
+  const g = clamp(((n >> 8) & 0xff) + delta, 0, 255);
+  const b = clamp((n & 0xff) + delta, 0, 255);
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
 }
 
