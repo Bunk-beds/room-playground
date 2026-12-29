@@ -8,11 +8,12 @@ export interface SelectionBarProps {
   units: DisplayUnits;
   onRotate: (deltaDeg: number) => void;
   onSetRotation: (deg: number) => void;
+  onAlignWall?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }
 
-export function SelectionBar({ item, units, onRotate, onSetRotation, onDuplicate, onDelete }: SelectionBarProps) {
+export function SelectionBar({ item, units, onRotate, onSetRotation, onAlignWall, onDuplicate, onDelete }: SelectionBarProps) {
   const dims = `${formatDimension(item.widthMm, units)} × ${formatDimension(item.depthMm, units)}`;
 
   // Draft angle, re-synced during render (React's derived-state pattern)
@@ -89,6 +90,11 @@ export function SelectionBar({ item, units, onRotate, onSetRotation, onDuplicate
       <button onClick={() => onRotate(90)} aria-label="Rotate 90 degrees clockwise">
         ↻ 90°
       </button>
+      {onAlignWall && (
+        <button onClick={onAlignWall} aria-label="Align to wall">
+          Align to wall
+        </button>
+      )}
       <button onClick={onDuplicate}>Duplicate</button>
       <button onClick={onDelete} aria-label="Delete item">
         Delete
