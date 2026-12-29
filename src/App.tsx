@@ -428,6 +428,8 @@ export default function App() {
         <DesignPanel plan={plan} onDesign={actions.setDesign} />
         <ElementsPanel
           plan={plan}
+          selectedId={selectedId}
+          onSelect={actions.select}
           onAddElement={actions.addElement}
           onUpdateElement={actions.updateElement}
           onRemoveElement={actions.removeElement}
