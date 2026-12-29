@@ -15,6 +15,8 @@ const SPEC_DEFAULTS = {
   doorColor: "#f5f1e8",
   accentColor: "#9fb3c8",
   skirtingMm: 15,
+  floorSlopeDeg: 0,
+  floorSlopeAxis: "x",
 };
 
 describe("design schema backward compatibility", () => {
@@ -47,6 +49,8 @@ describe("design schema backward compatibility", () => {
       doorColor: "#c8b08f",
       accentColor: "#b98f85",
       skirtingMm: 20,
+      floorSlopeDeg: 4,
+      floorSlopeAxis: "y",
     };
     const plan = { ...createRectangleRoom(), design };
     const { hash } = encodePlanToHash(plan);
