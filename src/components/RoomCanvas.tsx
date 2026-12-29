@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Circle, Stage, Layer, Group, Rect, Line, Text } from "react-konva";
 import Konva from "konva";
+import { SceneCanvas } from "konva/lib/Canvas";
 import type { ArchitecturalElement, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 import { nearestObstacleGap, nearestWallGap, roomAreaMm2 } from "@/engine/measure";
 import {
@@ -136,6 +137,7 @@ export function RoomCanvas({
 }: RoomCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
+  const layerRef = useRef<Konva.Layer | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ scale: 0.1, x: 0, y: 0 });
   useEffect(() => {
@@ -235,6 +237,27 @@ export function RoomCanvas({
   useEffect(() => {
     onStageReady?.(stageRef.current);
   }, [onStageReady]);
+
+  // Chromium's GPU-backed 2D canvas can stop clearing between frames on Linux
+  // (stale pixels pile up as ghost trails while zooming/dragging). Force the
+  // scene canvas onto the CPU-backed path there; other platforms keep the GPU.
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+      const old = layer.getCanvas();
+      const pixelRatio = old.getPixelRatio();
+      const fresh = new SceneCanvas({
+        width: old.getWidth() / pixelRatio,
+        height: old.getHeight() / pixelRatio,
+        pixelRatio,
+        willReadFrequently: true,
+      });
+      old._canvas.replaceWith(fresh._canvas);
+      layer.canvas = fresh;
+      layer.draw();
+    }
+  }, []);
 
   const onWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -965,7 +988,11 @@ export function RoomCanvas({
         onMouseLeave={onMouseUp}
         style={{ touchAction: "none" }}
       >
-        <Layer>
+        <Layer
+          ref={(node) => {
+            layerRef.current = node;
+          }}
+        >
           <Group scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}>
             <Line points={roomPoints} closed fill={floorFill} stroke="transparent" />
             {showGrid && (
