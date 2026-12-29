@@ -95,10 +95,10 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
   // Two-sided bed access for shared bedrooms.
   if (plan.context.occupants >= 2 && plan.context.roomType === "bedroom") {
     for (const bed of plan.furniture.filter((f) => f.category === "bed")) {
-      const side = sideClearanceMm(plan, bed);
-      if (side.minSideMm < 500) {
+      const minSideMm = sideClearanceMm(plan, bed);
+      if (minSideMm < 500) {
         ergonomics -= 4;
-        findings.push(finding("erg.bed-one-sided", "warning", `${bed.label} is hard to access on one side`, `One side of the bed has only ${Math.round(side.minSideMm)} mm clearance. With ${plan.context.occupants} occupants, aim for 500 mm or more on both sides.`, [bed.instanceId]));
+        findings.push(finding("erg.bed-one-sided", "warning", `${bed.label} is hard to access on one side`, `One side of the bed has only ${Math.round(minSideMm)} mm clearance. With ${plan.context.occupants} occupants, aim for 500 mm or more on both sides.`, [bed.instanceId]));
       }
     }
   }
@@ -288,14 +288,14 @@ function concaveCorners(plan: RoomPlan): Pt[] {
 }
 
 /** Minimum clearance on the two local ±x sides of a bed. */
-export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): { leftMm: number; rightMm: number; minSideMm: number } {
+export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): number {
   const rot = (bed.rotationDeg * Math.PI) / 180;
   const sideDir = { x: Math.cos(rot), y: Math.sin(rot) }; // local +x
-  const probes: Array<{ dir: Pt; label: "leftMm" | "rightMm" }> = [
-    { dir: { x: -sideDir.x, y: -sideDir.y }, label: "leftMm" },
-    { dir: sideDir, label: "rightMm" },
+  const probes: Array<{ dir: Pt }> = [
+    { dir: { x: -sideDir.x, y: -sideDir.y } },
+    { dir: sideDir },
   ];
-  const result = { leftMm: Infinity, rightMm: Infinity, minSideMm: Infinity };
+  let minSideMm = Infinity;
   const obstaclePolys = plan.furniture
     .filter((f) => f.layer === "obstacle" && f.instanceId !== bed.instanceId)
     .map((f) => furnitureCorners(f));
@@ -314,8 +314,7 @@ export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): { leftMm:
         break;
       }
     }
-    result[probe.label] = min === Infinity ? 2000 : min;
-    result.minSideMm = Math.min(result.minSideMm, result[probe.label]);
+    minSideMm = Math.min(minSideMm, min === Infinity ? 2000 : min);
   }
-  return result;
+  return minSideMm;
 }

@@ -1,4 +1,4 @@
-import { furnitureCorners, type Pt } from "@/engine/geometry";
+import { furnitureCorners, roomCentroid, type Pt } from "@/engine/geometry";
 import type { Design, PlacedFurniture, RoomPlan } from "@/types/room";
 
 // Physical model (locked): a "slanted house". The FLOOR plane tilts by
@@ -26,25 +26,13 @@ export function descentUnit(design: SlopeDesign): Pt {
   return design.floorSlopeAxis === "y" ? { x: 0, y: 1 } : { x: 1, y: 0 };
 }
 
-// Room centroid: mean of the wall start vertices, in mm.
-export function roomCentroidMm(plan: RoomPlan): Pt {
-  let x = 0;
-  let y = 0;
-  for (const w of plan.walls) {
-    x += w.startMm.x;
-    y += w.startMm.y;
-  }
-  const n = plan.walls.length || 1;
-  return { x: x / n, y: y / n };
-}
-
 // Floor height change at plan point p relative to the room centroid, mm.
 // Positive downhill (larger dot(p - c, u)); 0 when the slope is 0.
 export function floorDropMm(design: SlopeDesign, plan: RoomPlan, p: Pt): number {
   const s = slopeRad(design);
   if (s === 0) return 0;
   const u = descentUnit(design);
-  const c = roomCentroidMm(plan);
+  const c = roomCentroid(plan);
   return Math.tan(s) * ((p.x - c.x) * u.x + (p.y - c.y) * u.y);
 }
 
@@ -55,12 +43,6 @@ export function slopeOverhangMm(
   design: Pick<Design, "floorSlopeDeg">,
 ): number {
   return (item.heightMm ?? 0) * Math.sin(slopeRad(design));
-}
-
-// {rad, ux, uy} bundle so UI consumers get the whole slope description in one call.
-export function floorSlopeOf(design: SlopeDesign): { rad: number; ux: number; uy: number } {
-  const u = descentUnit(design);
-  return { rad: slopeRad(design), ux: u.x, uy: u.y };
 }
 
 // Top-down silhouette corners the placement clamp must use on a sloped floor:

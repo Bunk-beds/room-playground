@@ -4,9 +4,6 @@
 
 /** ArchitecturalElementSchema width floor. */
 export const MIN_ELEMENT_WIDTH_MM = 100;
-/** DimensionMmSchema bounds, matching the SelectionBar clamp. */
-export const MIN_FURNITURE_DIM_MM = 100;
-export const MAX_FURNITURE_DIM_MM = 5000;
 
 /** Clamp offsetMm so [offset, offset + width] fits inside the wall. */
 export function clampWallOffset(offsetMm: number, widthMm: number, wallLenMm: number): number {
@@ -45,9 +42,4 @@ export function snapAngleDeg(deg: number, stepDeg = 15, thresholdDeg = 4): numbe
 /** Normalize any angle to [0, 360). */
 export function normalizeDeg(deg: number): number {
   return ((deg % 360) + 360) % 360;
-}
-
-/** Clamp a furniture width/depth to the schema bounds. */
-export function clampFurnitureDim(mm: number): number {
-  return Math.min(MAX_FURNITURE_DIM_MM, Math.max(MIN_FURNITURE_DIM_MM, Math.round(mm)));
 }

@@ -77,39 +77,6 @@ export function pointInPolygon(pt: Pt, poly: Pt[]): boolean {
   return inside;
 }
 
-function wallLen(w: RoomWall): number {
-  return Math.hypot(w.endMm.x - w.startMm.x, w.endMm.y - w.startMm.y);
-}
-
-/** Closed chain, length bounds, and no self-intersection between non-adjacent walls. */
-export function validateRoomPolygon(walls: RoomWall[]): { ok: boolean; reason?: string } {
-  if (walls.length < 3 || walls.length > 32) return { ok: false, reason: "A room needs 3 to 32 walls" };
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i]!;
-    const next = walls[(i + 1) % walls.length]!;
-    if (Math.hypot(next.startMm.x - w.endMm.x, next.startMm.y - w.endMm.y) > 1) {
-      return { ok: false, reason: `Walls ${w.wallId} and ${next.wallId} do not connect` };
-    }
-    if (wallLen(w) < 300 || wallLen(w) > 25000) {
-      return { ok: false, reason: `Wall ${w.wallId} length out of bounds (300..25000 mm)` };
-    }
-  }
-  const segs = walls.map((w) => [
-    { x: w.startMm.x, y: w.startMm.y },
-    { x: w.endMm.x, y: w.endMm.y },
-  ]);
-  for (let i = 0; i < segs.length; i++) {
-    for (let j = i + 1; j < segs.length; j++) {
-      const adjacent = j === i + 1 || (i === 0 && j === segs.length - 1);
-      if (adjacent) continue;
-      if (segmentsIntersect(segs[i]![0]!, segs[i]![1]!, segs[j]![0]!, segs[j]![1]!)) {
-        return { ok: false, reason: "Room polygon crosses itself" };
-      }
-    }
-  }
-  return { ok: true };
-}
-
 function orient(a: Pt, b: Pt, c: Pt): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }

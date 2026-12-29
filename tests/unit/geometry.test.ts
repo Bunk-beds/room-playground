@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PlacedFurniture, RoomWall } from "@/types/room";
+import type { PlacedFurniture } from "@/types/room";
 import {
   clearanceCorners,
   detectCollisions,
@@ -11,7 +11,6 @@ import {
   polygonsOverlap,
   radiatorPolygon,
   segmentIntersectsPolygon,
-  validateRoomPolygon,
 } from "@/engine/geometry";
 import { createRectangleRoom } from "@/engine/roomPresets";
 
@@ -62,40 +61,6 @@ describe("clearanceCorners", () => {
 
   it("is null without clearance", () => {
     expect(clearanceCorners(item({ frontClearanceMm: 0 }))).toBeNull();
-  });
-});
-
-describe("validateRoomPolygon", () => {
-  it("accepts the rectangle preset", () => {
-    expect(validateRoomPolygon(createRectangleRoom().walls).ok).toBe(true);
-  });
-
-  it("rejects a broken chain", () => {
-    const walls: RoomWall[] = [
-      { wallId: "a", startMm: { x: 0, y: 0 }, endMm: { x: 1000, y: 0 } },
-      { wallId: "b", startMm: { x: 5000, y: 0 }, endMm: { x: 5000, y: 1000 } },
-      { wallId: "c", startMm: { x: 0, y: 1000 }, endMm: { x: 0, y: 0 } },
-    ];
-    expect(validateRoomPolygon(walls).ok).toBe(false);
-  });
-
-  it("rejects a self-crossing bowtie", () => {
-    const walls: RoomWall[] = [
-      { wallId: "a", startMm: { x: 0, y: 0 }, endMm: { x: 2000, y: 2000 } },
-      { wallId: "b", startMm: { x: 2000, y: 2000 }, endMm: { x: 0, y: 2000 } },
-      { wallId: "c", startMm: { x: 0, y: 2000 }, endMm: { x: 2000, y: 0 } },
-      { wallId: "d", startMm: { x: 2000, y: 0 }, endMm: { x: 0, y: 0 } },
-    ];
-    expect(validateRoomPolygon(walls).ok).toBe(false);
-  });
-
-  it("rejects too-short walls", () => {
-    const walls: RoomWall[] = [
-      { wallId: "a", startMm: { x: 0, y: 0 }, endMm: { x: 100, y: 0 } },
-      { wallId: "b", startMm: { x: 100, y: 0 }, endMm: { x: 2000, y: 0 } },
-      { wallId: "c", startMm: { x: 2000, y: 0 }, endMm: { x: 0, y: 0 } },
-    ];
-    expect(validateRoomPolygon(walls).ok).toBe(false);
   });
 });
 

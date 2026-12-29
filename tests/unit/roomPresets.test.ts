@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateRoomPolygon } from "@/engine/geometry";
+import { RoomPlanSchema } from "@/types/room";
 import {
   createAlcoveRoom,
   createBayWindowRoom,
@@ -22,7 +22,7 @@ describe("room presets", () => {
   for (const [name, build] of Object.entries(builders)) {
     it(`${name} produces a valid closed polygon with a primary door and window`, () => {
       const plan = build();
-      expect(validateRoomPolygon(plan.walls).ok).toBe(true);
+      expect(RoomPlanSchema.safeParse(plan).success).toBe(true);
       expect(plan.walls.length).toBeGreaterThanOrEqual(3);
       expect(plan.walls.length).toBeLessThanOrEqual(32);
       const doors = plan.architecturalElements.filter((e) => e.type === "door");

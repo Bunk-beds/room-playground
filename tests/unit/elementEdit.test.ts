@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  clampFurnitureDim,
   clampWallOffset,
   normalizeDeg,
   resizeAlongWall,
@@ -65,14 +64,5 @@ describe("normalizeDeg", () => {
     expect(normalizeDeg(-15)).toBe(345);
     expect(normalizeDeg(360)).toBe(0);
     expect(normalizeDeg(725)).toBe(5);
-  });
-});
-
-describe("clampFurnitureDim", () => {
-  it("clamps to the schema bounds and rounds", () => {
-    expect(clampFurnitureDim(50)).toBe(100);
-    expect(clampFurnitureDim(5000.4)).toBe(5000);
-    expect(clampFurnitureDim(6000)).toBe(5000);
-    expect(clampFurnitureDim(843)).toBe(843);
   });
 });

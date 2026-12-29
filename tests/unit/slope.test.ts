@@ -5,8 +5,6 @@ import { furnitureCorners } from "@/engine/geometry";
 import {
   descentUnit,
   floorDropMm,
-  floorSlopeOf,
-  roomCentroidMm,
   silhouetteCorners,
   slopeOverhangMm,
   slopeRad,
@@ -35,7 +33,7 @@ function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
   };
 }
 
-describe("slopeRad / descentUnit / floorSlopeOf", () => {
+describe("slopeRad / descentUnit", () => {
   it("converts degrees to radians", () => {
     expect(slopeRad(flat)).toBe(0);
     expect(slopeRad(tiltedX)).toBeCloseTo(s, 12);
@@ -46,17 +44,6 @@ describe("slopeRad / descentUnit / floorSlopeOf", () => {
     expect(descentUnit(tiltedY)).toEqual({ x: 0, y: 1 });
   });
 
-  it("bundles rad and descent for UI consumers", () => {
-    expect(floorSlopeOf(tiltedY)).toEqual({ rad: s, ux: 0, uy: 1 });
-    expect(floorSlopeOf(flat)).toEqual({ rad: 0, ux: 1, uy: 0 });
-  });
-});
-
-describe("roomCentroidMm", () => {
-  it("is the mean of the wall start vertices", () => {
-    // 4000 x 3000 rectangle starting at (0,0)
-    expect(roomCentroidMm(createRectangleRoom())).toEqual({ x: 2000, y: 1500 });
-  });
 });
 
 describe("floorDropMm", () => {
