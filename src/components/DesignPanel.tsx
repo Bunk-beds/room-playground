@@ -1,4 +1,13 @@
-import { DESIGN_DEFAULTS, DESIGN_PRESETS, type Design, type RoomPlan } from "@/types/room";
+import {
+  DESIGN_DEFAULTS,
+  DESIGN_PRESETS,
+  FLOOR_PATTERNS,
+  FLOOR_SLOPE_AXES,
+  WALL_PATTERNS,
+  WINDOW_GLASS,
+  type Design,
+  type RoomPlan,
+} from "@/types/room";
 
 interface DesignPanelProps {
   plan: RoomPlan;
@@ -44,6 +53,33 @@ function ChipRow({ options, value, label, onSelect }: {
   );
 }
 
+// Inline-flex slider row (accessible label, range input, readout), same
+// pattern as the ceiling slider in Room3DView.
+function RangeRow({ min, max, step, value, readout, ariaLabel, onChange }: {
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  readout: string;
+  ariaLabel: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label={ariaLabel}
+      />
+      {readout}
+    </label>
+  );
+}
+
 export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
   const design = plan.design ?? DESIGN_DEFAULTS;
   return (
@@ -56,7 +92,7 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
         </div>
         <div className="field">
           <span className="design-label">Wall pattern</span>
-          <ChipRow options={["plain", "stripe", "dot", "panel"]} value={design.wallPattern} label="Wall pattern" onSelect={(wallPattern) => onDesign({ wallPattern: wallPattern as Design["wallPattern"] })} />
+          <ChipRow options={WALL_PATTERNS} value={design.wallPattern} label="Wall pattern" onSelect={(wallPattern) => onDesign({ wallPattern: wallPattern as Design["wallPattern"] })} />
         </div>
         <div className="field">
           <span className="design-label" id="dp-accent-wall">Accent wall</span>
@@ -83,7 +119,7 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
         </div>
         <div className="field">
           <span className="design-label">Floor pattern</span>
-          <ChipRow options={["plain", "wood", "tile", "concrete"]} value={design.floorPattern} label="Floor pattern" onSelect={(floorPattern) => onDesign({ floorPattern: floorPattern as Design["floorPattern"] })} />
+          <ChipRow options={FLOOR_PATTERNS} value={design.floorPattern} label="Floor pattern" onSelect={(floorPattern) => onDesign({ floorPattern: floorPattern as Design["floorPattern"] })} />
         </div>
         <div className="field">
           <span className="design-label">Window frame</span>
@@ -91,7 +127,7 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
         </div>
         <div className="field">
           <span className="design-label">Window glass</span>
-          <ChipRow options={["clear", "tinted", "frosted"]} value={design.windowGlass} label="Window glass" onSelect={(windowGlass) => onDesign({ windowGlass: windowGlass as Design["windowGlass"] })} />
+          <ChipRow options={WINDOW_GLASS} value={design.windowGlass} label="Window glass" onSelect={(windowGlass) => onDesign({ windowGlass: windowGlass as Design["windowGlass"] })} />
         </div>
         <div className="field">
           <span className="design-label">Window mullions</span>
@@ -103,38 +139,30 @@ export function DesignPanel({ plan, onDesign }: DesignPanelProps) {
         </div>
         <div className="field">
           <span className="design-label" id="dp-skirting">Skirting</span>
-          {/* Same inline-flex slider pattern as the ceiling slider in Room3DView */}
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-            <input
-              type="range"
-              min={0}
-              max={50}
-              step={1}
-              value={design.skirtingMm}
-              onChange={(e) => onDesign({ skirtingMm: Number(e.target.value) })}
-              aria-label="Skirting thickness in millimetres"
-            />
-            {design.skirtingMm} mm
-          </label>
+          <RangeRow
+            min={0}
+            max={50}
+            step={1}
+            value={design.skirtingMm}
+            readout={`${design.skirtingMm} mm`}
+            ariaLabel="Skirting thickness in millimetres"
+            onChange={(skirtingMm) => onDesign({ skirtingMm })}
+          />
         </div>
         <div className="field">
           <span className="design-label" id="dp-floor-slope">Floor slope</span>
-          {/* Same inline-flex slider pattern as the Skirting field */}
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-            <input
-              type="range"
-              min={0}
-              max={15}
-              step={0.5}
-              value={design.floorSlopeDeg}
-              onChange={(e) => onDesign({ floorSlopeDeg: Number(e.target.value) })}
-              aria-label="Floor slope in degrees"
-            />
-            {design.floorSlopeDeg}°
-          </label>
+          <RangeRow
+            min={0}
+            max={15}
+            step={0.5}
+            value={design.floorSlopeDeg}
+            readout={`${design.floorSlopeDeg}°`}
+            ariaLabel="Floor slope in degrees"
+            onChange={(floorSlopeDeg) => onDesign({ floorSlopeDeg })}
+          />
           {/* Axis is meaningless at 0 slope, so the chips only appear once a slope is set */}
           {design.floorSlopeDeg > 0 && (
-            <ChipRow options={["x", "y"]} value={design.floorSlopeAxis} label="Floor slope axis" onSelect={(v) => onDesign({ floorSlopeAxis: v as Design["floorSlopeAxis"] })} />
+            <ChipRow options={FLOOR_SLOPE_AXES} value={design.floorSlopeAxis} label="Floor slope axis" onSelect={(v) => onDesign({ floorSlopeAxis: v as Design["floorSlopeAxis"] })} />
           )}
         </div>
       </details>
