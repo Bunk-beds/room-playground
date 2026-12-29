@@ -106,6 +106,7 @@ interface RoomCanvasProps {
   showClearances: boolean;
   snapEnabled: boolean;
   showGrid: boolean;
+  extendOnDrag: boolean;
   dark: boolean;
   onSelect: (id: string | null) => void;
   onMoveCommit: (id: string, x: number, y: number) => void;
@@ -124,6 +125,7 @@ export function RoomCanvas({
   showClearances,
   snapEnabled,
   showGrid,
+  extendOnDrag,
   dark,
   onSelect,
   onMoveCommit,
@@ -1178,7 +1180,12 @@ export function RoomCanvas({
                   const from = drag?.from ?? v;
                   const raw = { x: snap(node.x()), y: snap(node.y()) };
                   const target = snapEnabled ? snapVertexOrtho(base, from, raw) : raw;
-                  onWallsChange(extendVertexBay(base, from, target) ?? moveVertex(base, from, target));
+                  // plain drag moves the vertex; the bay cut is opt-in via the rail toggle
+                  onWallsChange(
+                    extendOnDrag
+                      ? extendVertexBay(base, from, target) ?? moveVertex(base, from, target)
+                      : moveVertex(base, from, target),
+                  );
                 }}
               />
             ))}

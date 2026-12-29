@@ -77,6 +77,7 @@ export default function App() {
   }, [plan]);
   const [theme, setTheme] = useState<"light" | "dark">(() => themeFromStorage());
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [bayMode, setBayMode] = useState(false);
   const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [showGrid, setShowGrid] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
@@ -310,6 +311,13 @@ export default function App() {
           <button aria-pressed={showGrid} onClick={() => setShowGrid((g) => !g)}>
             Grid
           </button>
+          <button
+            aria-pressed={bayMode}
+            title="When on, dragging a corner outward cuts an orthogonal bay. Off, dragging just moves the corner."
+            onClick={() => setBayMode((b) => !b)}
+          >
+            Extend wall
+          </button>
           <button onClick={() => setShowCustomModal(true)}>
             Custom item
           </button>
@@ -333,6 +341,7 @@ export default function App() {
             showClearances={showClearances}
             snapEnabled={snapEnabled}
             showGrid={showGrid}
+            extendOnDrag={bayMode}
             dark={theme === "dark"}
             onSelect={actions.select}
             onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
