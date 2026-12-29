@@ -1,6 +1,9 @@
 import { furnitureCorners } from "@/engine/geometry";
 import type { PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 
+// Shared 50mm drag grid; canvas and 3D view snap through this.
+export const snapMm = (mm: number) => Math.round(mm / 50) * 50;
+
 export interface SnapGuide {
   x1: number;
   y1: number;
@@ -76,20 +79,12 @@ export function snapFurniturePosition(
   item: PlacedFurniture,
   rawX: number,
   rawY: number,
-  opts?: {
-    snapEnabled?: boolean;
-    gridMm?: number;
-    wallThresholdMm?: number;
-    alignThresholdMm?: number;
-  },
+  opts?: { snapEnabled?: boolean },
 ): SnapResult {
   if (opts?.snapEnabled === false) {
     return { xMm: Math.round(rawX), yMm: Math.round(rawY), guides: [] };
   }
 
-  const gridMm = opts?.gridMm ?? 50;
-  const wallThresholdMm = opts?.wallThresholdMm ?? 90;
-  const alignThresholdMm = opts?.alignThresholdMm ?? 60;
   const { hw, hh } = halfExtents(item);
   const guides: SnapGuide[] = [];
 
@@ -106,7 +101,7 @@ export function snapFurniturePosition(
             { feature: rawX + hw, target: w.startMm.x, delta: -hw, extra: w },
           ],
     ),
-    wallThresholdMm,
+    90,
   );
   if (bestX) {
     xMm = Math.round(bestX.pos);
@@ -124,7 +119,7 @@ export function snapFurniturePosition(
             { feature: rawY + hh, target: w.startMm.y, delta: -hh, extra: w },
           ],
     ),
-    wallThresholdMm,
+    90,
   );
   if (bestY) {
     yMm = Math.round(bestY.pos);
@@ -141,7 +136,7 @@ export function snapFurniturePosition(
     if (xMm === undefined) {
       const hit = bestSnap(
         alignCandidates(rawX, hw, other.xMm, ohw, extra),
-        alignThresholdMm,
+        60,
       );
       if (hit) {
         xMm = Math.round(hit.pos);
@@ -158,7 +153,7 @@ export function snapFurniturePosition(
     if (yMm === undefined) {
       const hit = bestSnap(
         alignCandidates(rawY, hh, other.yMm, ohh, extra),
-        alignThresholdMm,
+        60,
       );
       if (hit) {
         yMm = Math.round(hit.pos);
@@ -174,8 +169,8 @@ export function snapFurniturePosition(
   }
 
   // Grid fallback for any axis not snapped.
-  if (xMm === undefined) xMm = gridMm > 0 ? Math.round(rawX / gridMm) * gridMm : Math.round(rawX);
-  if (yMm === undefined) yMm = gridMm > 0 ? Math.round(rawY / gridMm) * gridMm : Math.round(rawY);
+  if (xMm === undefined) xMm = snapMm(rawX);
+  if (yMm === undefined) yMm = snapMm(rawY);
 
   return { xMm, yMm, guides };
 }

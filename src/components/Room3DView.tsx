@@ -3,8 +3,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { FurnitureCategory, RoomPlan } from "@/types/room";
 import { floorTexture, wallTexture } from "@/engine/designTextures";
-import { wallSpan } from "@/engine/geometry";
-import { DEFAULT_SKIRTING_MM, interiorNormal } from "@/engine/placement";
+import { interiorNormal, roomCentroid, roomPolygon, wallSpan } from "@/engine/geometry";
+import { floorDropMm } from "@/engine/slope";
+import { DEFAULT_SKIRTING_MM } from "@/engine/placement";
+import { snapMm } from "@/engine/snap";
 import { formatDimension } from "@/engine/units";
 
 const DEFAULT_HEIGHT_MM: Record<FurnitureCategory, number> = {
@@ -154,20 +156,21 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const span = Math.max(maxX - minX, maxZ - minZ, 3);
 
     // Floor slope: plan x/y map to world x/z; floor drops toward the larger
-    // coordinate along the descent axis. Pivot is the room centroid (cx, cz).
+    // coordinate along the descent axis.
+    const slopeDesign = { floorSlopeDeg: design?.floorSlopeDeg ?? 0, floorSlopeAxis: design?.floorSlopeAxis ?? "x" };
     const slopeRad = ((design?.floorSlopeDeg ?? 0) * Math.PI) / 180;
     const slopeAxis = design?.floorSlopeAxis ?? "x";
     // World axis perpendicular to descent: descent +x tilts about world Z, descent +z about world X.
     const slopePerp = slopeAxis === "x" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
     // Negative angle about Z drops the +x side; positive angle about X drops the +z side.
     const slopeTilt = slopeAxis === "x" ? -slopeRad : slopeRad;
-    const ux = slopeAxis === "x" ? 1 : 0;
-    const uz = slopeAxis === "y" ? 1 : 0;
-    const cxMm = cx * M;
-    const czMm = cz * M;
-    // Signed drop: points beyond the centroid along the descent axis sit lower (negative y).
-    const dropAt = (xMm: number, yMm: number) =>
-      (Math.tan(slopeRad) * ((xMm - cxMm) * ux + (yMm - czMm) * uz)) / M;
+    // Pivot alignment: the tilt pivots on geometry.roomCentroid (mean of wall
+    // starts), the same pivot slope.floorDropMm uses, so 3D furniture heights
+    // agree with the 2D placement clamp. The old bbox center (cx, cz) differs
+    // on non-rectangular rooms.
+    const pivot = roomCentroid(plan);
+    // Signed drop: points beyond the pivot along the descent axis sit lower (negative y).
+    const dropAt = (xMm: number, yMm: number) => floorDropMm(slopeDesign, plan, { x: xMm, y: yMm }) / M;
 
     const resetRequested = resetTick !== lastResetRef.current;
     lastResetRef.current = resetTick;
@@ -214,11 +217,11 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       if (slopeRad > 0) {
-        // Group at the room centroid keeps the tilt pivot exact; the ShapeGeometry
-        // centroid is not the room centroid, so tilt the group, not the mesh.
+        // Tilt the group, not the mesh, about the room centroid so the floor
+        // pivot matches dropAt exactly.
         const g = new THREE.Group();
-        g.position.set(cx, 0, cz);
-        floor.position.set(-cx, 0, -cz);
+        g.position.set(pivot.x / M, 0, pivot.y / M);
+        floor.position.set(-pivot.x / M, 0, -pivot.y / M);
         g.add(floor);
         g.rotateOnWorldAxis(slopePerp, slopeTilt);
         scene.add(g);
@@ -243,7 +246,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     // Skirting strip width follows the design setting; design may be absent.
     const skirtingM = (design?.skirtingMm ?? DEFAULT_SKIRTING_MM) / M;
     // ponytail: skirting base does not follow the sloped floor; out of scope
-    const skirtingPoly = skirtingM >= 0.001 && slopeRad === 0 ? plan.walls.map((w) => w.startMm) : null;
+    const skirtingPoly = skirtingM >= 0.001 && slopeRad === 0 ? roomPolygon(plan) : null;
 
     for (const wl of plan.walls) {
       const dx = (wl.endMm.x - wl.startMm.x) / M;
@@ -279,7 +282,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       mesh.add(edges);
       if (skirtingPoly) {
         // Skirting reads as trim, so reuse the door color, opaque against translucent walls.
-        const n = interiorNormal(plan, wl, skirtingPoly);
+        const n = interiorNormal(plan, wl);
         const off = wallThick / 2 + skirtingM / 2;
         const skirt = new THREE.Mesh(
           new THREE.BoxGeometry(len, 0.1, skirtingM),
@@ -503,7 +506,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         const deg = Math.round(d.rot.deg);
         if (deg !== d.rot.startDeg) cbRef.current.onRotateCommit(id, deg);
       } else if (d.moved) {
-        const snap = (v: number) => (cbRef.current.snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
+        const snap = (v: number) => (cbRef.current.snapEnabled ? snapMm(v) : Math.round(v));
         cbRef.current.onMoveCommit(id, snap(d.mesh.position.x * M), snap(d.mesh.position.z * M));
       }
     };

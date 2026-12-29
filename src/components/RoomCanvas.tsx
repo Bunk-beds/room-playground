@@ -6,11 +6,12 @@ import type { ArchitecturalElement, PlacedFurniture, RoomPlan, RoomWall } from "
 import { nearestObstacleGap, nearestWallGap, roomAreaMm2 } from "@/engine/measure";
 import {
   doorSwingPolygon,
+  interiorNormal,
   pillarPolygon,
-  pointInRoom,
   radiatorPolygon,
   roomCentroid,
   wallSpan,
+  wallUnit,
   type Pt,
 } from "@/engine/geometry";
 import {
@@ -20,7 +21,7 @@ import {
   snapAngleDeg,
 } from "@/engine/elementEdit";
 import { addVertexAt, extendVertexBay, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
-import { snapFurniturePosition, type SnapGuide } from "@/engine/snap";
+import { snapFurniturePosition, snapMm, type SnapGuide } from "@/engine/snap";
 import { clampPlacedFurniture, DEFAULT_SKIRTING_MM } from "@/engine/placement";
 import { displayToMm, formatArea, formatDimension } from "@/engine/units";
 import { FurnitureShape } from "./FurnitureArt";
@@ -118,6 +119,15 @@ interface RoomCanvasProps {
 }
 
 const flat = (pts: Pt[]) => pts.flatMap((p) => [p.x, p.y]);
+
+// Wall-length label anchor: 320mm out from the wall midpoint, pointing away
+// from the room centroid so the label never lands inside the room.
+function wallLabelPosition(w: RoomWall, centroid: Pt): Pt {
+  const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
+  const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
+  const dl = Math.hypot(dir.x, dir.y) || 1;
+  return { x: mid.x + (dir.x / dl) * 320, y: mid.y + (dir.y / dl) * 320 };
+}
 
 export function RoomCanvas({
   plan,
@@ -310,8 +320,8 @@ export function RoomCanvas({
     if (pan && !pan.moved) onSelect(null);
   }, [onSelect]);
 
-  const snap = (v: number) => (snapEnabled ? Math.round(v / 50) * 50 : Math.round(v));
-  const centroid = roomCentroid(displayPlan);
+  const snap = (v: number) => (snapEnabled ? snapMm(v) : Math.round(v));
+  const centroid = useMemo(() => roomCentroid(displayPlan), [displayPlan]);
 
   const toMm = (p: { x: number; y: number }): Pt => ({
     x: (p.x - view.x) / view.scale,
@@ -366,7 +376,7 @@ export function RoomCanvas({
     const wall = displayPlan.walls.find((w) => w.wallId === el.wallId);
     if (!wall) return;
     const len = wallLengthMm(wall);
-    const u = { x: (wall.endMm.x - wall.startMm.x) / (len || 1), y: (wall.endMm.y - wall.startMm.y) / (len || 1) };
+    const u = wallUnit(wall);
     let patch: Partial<ArchitecturalElement>;
     if (d.kind === "move") {
       const dragDist = (p.x - d.startMm.x) * u.x + (p.y - d.startMm.y) * u.y;
@@ -464,12 +474,9 @@ export function RoomCanvas({
   const editingWall = editingWallId ? displayPlan.walls.find((w) => w.wallId === editingWallId) : undefined;
   const editLabelPos = useMemo(() => {
     if (!editingWall) return null;
-    const mid = { x: (editingWall.startMm.x + editingWall.endMm.x) / 2, y: (editingWall.startMm.y + editingWall.endMm.y) / 2 };
-    const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
-    const dl = Math.hypot(dir.x, dir.y) || 1;
-    const mm = { x: mid.x + (dir.x / dl) * 320, y: mid.y + (dir.y / dl) * 320 };
+    const mm = wallLabelPosition(editingWall, centroid);
     return { x: mm.x * view.scale + view.x, y: mm.y * view.scale + view.y };
-  }, [editingWall, centroid.x, centroid.y, view.scale, view.x, view.y]);
+  }, [editingWall, centroid, view.scale, view.x, view.y]);
 
   const roomPoints = displayPlan.walls.flatMap((w) => [w.startMm.x, w.startMm.y]);
   const floorItems = plan.furniture.filter((f) => f.layer === "floor");
@@ -842,46 +849,32 @@ export function RoomCanvas({
       />
     );
     // Drag these to resize widthMm live; the opposite end stays put.
-    const startHandle =
-      selected && (
-        <Line
-          points={[span.start.x, span.start.y - 1, span.start.x, span.start.y + 1]}
-          stroke={pal.select}
-          strokeWidth={140}
-          lineCap="round"
-          hitStrokeWidth={260}
-          draggable
-          onClick={(e) => {
-            e.cancelBubble = true;
-          }}
-          onTap={(e) => {
-            e.cancelBubble = true;
-          }}
-          onDragStart={() => startElDrag(el, "start")}
-          onDragMove={(e) => onElDragMove(e.target)}
-          onDragEnd={(e) => onElDragEnd(e.target)}
-        />
-      );
-    const endHandle =
-      selected && (
-        <Line
-          points={[span.end.x, span.end.y - 1, span.end.x, span.end.y + 1]}
-          stroke={pal.select}
-          strokeWidth={140}
-          lineCap="round"
-          hitStrokeWidth={260}
-          draggable
-          onClick={(e) => {
-            e.cancelBubble = true;
-          }}
-          onTap={(e) => {
-            e.cancelBubble = true;
-          }}
-          onDragStart={() => startElDrag(el, "end")}
-          onDragMove={(e) => onElDragMove(e.target)}
-          onDragEnd={(e) => onElDragEnd(e.target)}
-        />
-      );
+    const dragStartFor = (kind: "start" | "end") => () => startElDrag(el, kind);
+    const handles =
+      selected &&
+      (["start", "end"] as const).map((kind) => {
+        const p = kind === "start" ? span.start : span.end;
+        return (
+          <Line
+            key={`handle-${kind}`}
+            points={[p.x, p.y - 1, p.x, p.y + 1]}
+            stroke={pal.select}
+            strokeWidth={140}
+            lineCap="round"
+            hitStrokeWidth={260}
+            draggable
+            onClick={(e) => {
+              e.cancelBubble = true;
+            }}
+            onTap={(e) => {
+              e.cancelBubble = true;
+            }}
+            onDragStart={dragStartFor(kind)}
+            onDragMove={(e) => onElDragMove(e.target)}
+            onDragEnd={(e) => onElDragEnd(e.target)}
+          />
+        );
+      });
     if (el.type === "radiator") {
       const poly = radiatorPolygon(displayPlan, el);
       if (!poly) return null;
@@ -890,8 +883,7 @@ export function RoomCanvas({
           {highlight}
           <Line points={flat(poly)} closed fill={pal.radiator} opacity={0.7} stroke={pal.wall} strokeWidth={15} />
           {hit}
-          {startHandle}
-          {endHandle}
+          {handles}
         </Group>
       );
     }
@@ -915,8 +907,7 @@ export function RoomCanvas({
             listening={false}
           />
           {hit}
-          {startHandle}
-          {endHandle}
+          {handles}
         </Group>
       );
     }
@@ -977,8 +968,7 @@ export function RoomCanvas({
           listening={false}
         />
         {hit}
-        {startHandle}
-        {endHandle}
+        {handles}
       </Group>
     );
   };
@@ -1024,12 +1014,9 @@ export function RoomCanvas({
               {displayPlan.walls.map((w) => {
                 const len = wallLengthMm(w);
                 if (len < 1) return null;
-                const u = { x: (w.endMm.x - w.startMm.x) / len, y: (w.endMm.y - w.startMm.y) / len };
-                let n = { x: -u.y, y: u.x };
-                const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
-                if (!pointInRoom(displayPlan, { x: mid.x + n.x * 100, y: mid.y + n.y * 100 })) n = { x: -n.x, y: -n.y };
                 const d = displayPlan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM;
                 if (d < 1) return null; // no strip when skirting is off
+                const n = interiorNormal(displayPlan, w);
                 return (
                   <Line
                     key={`skirting-${w.wallId}`}
@@ -1123,10 +1110,8 @@ export function RoomCanvas({
               />
             ))}
             {displayPlan.walls.map((w) => {
-              const mid = { x: (w.startMm.x + w.endMm.x) / 2, y: (w.startMm.y + w.endMm.y) / 2 };
+              const pos = wallLabelPosition(w, centroid);
               const len = wallLengthMm(w);
-              const dir = { x: mid.x - centroid.x, y: mid.y - centroid.y };
-              const dl = Math.hypot(dir.x, dir.y) || 1;
               const text = formatDimension(len, plan.unitsDisplay);
               // generous invisible hit area: glyph-only hit-testing makes the
               // label nearly impossible to click between characters
@@ -1135,8 +1120,8 @@ export function RoomCanvas({
               return (
                 <Group
                   key={`${w.wallId}-label`}
-                  x={mid.x + (dir.x / dl) * 320}
-                  y={mid.y + (dir.y / dl) * 320}
+                  x={pos.x}
+                  y={pos.y}
                   onClick={(e) => {
                     e.cancelBubble = true;
                     startLengthEdit(w.wallId);
