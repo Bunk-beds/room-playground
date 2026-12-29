@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { addCatalogItem } from "./helpers";
 
 test("3D: shift-drag rotates the item; plain drag moves it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "+ Add furniture" }).click();
-  await page.getByRole("button", { name: /MALM bed/i }).first().click();
-  await page.getByRole("button", { name: "Close catalog" }).click();
+  await addCatalogItem(page);
   await page.getByRole("button", { name: "3D View" }).click();
   const canvas = page.locator('div[aria-label="3D Three.js room view"] canvas');
   await expect(canvas).toBeVisible({ timeout: 10_000 });

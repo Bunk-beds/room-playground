@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { addCatalogItem } from "./helpers";
 
 async function selectMalMBed(page: import("@playwright/test").Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "+ Add furniture" }).click();
-  await page.getByRole("button", { name: /MALM bed/i }).first().click();
-  await page.getByRole("button", { name: "Close catalog" }).click();
+  await addCatalogItem(page);
 }
 
 test.describe("selection bar layout", () => {

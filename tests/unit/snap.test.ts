@@ -2,23 +2,10 @@ import { describe, expect, it } from "vitest";
 import { snapFurniturePosition } from "@/engine/snap";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import type { PlacedFurniture, RoomPlan } from "@/types/room";
+import { makeItem } from "./helpers";
 
-function item(over: Partial<PlacedFurniture> = {}): PlacedFurniture {
-  return {
-    instanceId: "dragged",
-    catalogId: null,
-    label: "Test item",
-    category: "desk",
-    layer: "obstacle",
-    xMm: 2000,
-    yMm: 1500,
-    widthMm: 1000,
-    depthMm: 600,
-    rotationDeg: 0,
-    frontClearanceMm: 0,
-    ...over,
-  };
-}
+const item = (over: Partial<PlacedFurniture> = {}) =>
+  makeItem({ instanceId: "dragged", widthMm: 1000, ...over });
 
 function planWith(furniture: PlacedFurniture[]): RoomPlan {
   const plan = createRectangleRoom(4000, 3000); // walls at x=0/4000, y=0/3000

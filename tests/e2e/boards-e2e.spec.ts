@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addCatalogItem, furniture, furnitureCount, furnitureLabels } from "./helpers";
 
 const BOARDS_KEY = "room-playground:boards";
 const ACTIVE_KEY = "room-playground:active-board";
@@ -92,21 +93,6 @@ test.describe("board persistence across reload", () => {
     await expect(page.getByRole("button", { name: "Open board Keep Me" })).toBeVisible();
   });
 });
-
-async function addCatalogItem(page: import("@playwright/test").Page, name: RegExp) {
-  await page.getByRole("button", { name: "+ Add furniture" }).click();
-  await page.getByRole("button", { name }).first().click();
-  await page.getByRole("button", { name: "Close catalog" }).click();
-}
-
-const furniture = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.__rpPlan!.furniture);
-
-const furnitureCount = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.__rpPlan!.furniture.length);
-
-const furnitureLabels = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.__rpPlan!.furniture.map((f) => f.label));
 
 async function waitForBoardCount(page: import("@playwright/test").Page, count: number) {
   await page.waitForFunction(

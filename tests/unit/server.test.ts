@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { makeRequest } from "./apiHelpers";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -34,35 +35,6 @@ async function waitForServer(url: string, attempts = 50): Promise<void> {
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`api server did not become ready at ${url}`);
-}
-
-function minimalValidAnalyzeRequest() {
-  const wall = (wallId: string, x1: number, y1: number, x2: number, y2: number) => ({
-    wallId,
-    startMm: { x: x1, y: y1 },
-    endMm: { x: x2, y: y2 },
-  });
-  return {
-    plan: {
-      schemaVersion: 1,
-      unitsDisplay: "cm",
-      walls: [
-        wall("w1", 0, 0, 4000, 0),
-        wall("w2", 4000, 0, 4000, 4000),
-        wall("w3", 4000, 4000, 0, 4000),
-        wall("w4", 0, 4000, 0, 0),
-      ],
-      architecturalElements: [],
-      furniture: [],
-      context: { occupants: 1, roomType: "bedroom", style: "minimal", notes: "" },
-    },
-    deterministic: {
-      engineVersion: "test/1.0",
-      ergonomics: 20,
-      formSchool: 15,
-      findings: [],
-    },
-  };
 }
 
 beforeAll(async () => {
@@ -113,7 +85,7 @@ describe("api/server.ts routing", () => {
     const res = await fetch(`${baseUrl}/api/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(minimalValidAnalyzeRequest()),
+      body: JSON.stringify(makeRequest()),
     });
     expect(res.status).toBe(200);
     const report = (await res.json()) as Record<string, unknown>;

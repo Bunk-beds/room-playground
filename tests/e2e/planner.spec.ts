@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addCatalogItem, furnitureCount, mmToScreen, wallCount } from "./helpers";
 
 test.describe("core planning flow", () => {
   test.beforeEach(async ({ page }) => {
@@ -6,13 +7,9 @@ test.describe("core planning flow", () => {
   });
 
   test("adds furniture from the catalog, rotates and deletes it", async ({ page }) => {
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await expect(page.getByLabel("Furniture catalog")).toBeVisible();
-
     // add a bed from the catalog
-    await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await addCatalogItem(page, /MALM bed/i);
     await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
-    await page.getByRole("button", { name: "Close catalog" }).click();
 
     // rotate via the selection bar
     await page.getByRole("button", { name: "Rotate 90 degrees clockwise" }).click();
@@ -23,18 +20,14 @@ test.describe("core planning flow", () => {
   });
 
   test("keyboard shortcuts rotate and delete the selection", async ({ page }) => {
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await page.getByRole("button", { name: /desk/i }).first().click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    await addCatalogItem(page, /desk/i);
     await page.keyboard.press("r");
     await page.keyboard.press("Delete");
     await expect(page.getByText("Selected:")).toHaveCount(0);
   });
 
   test("shares a link that restores the plan", async ({ page, context }) => {
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await page.getByRole("button", { name: /MALM bed/i }).first().click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    await addCatalogItem(page);
     await page.getByRole("button", { name: "Share / Export" }).click();
     const link = await page.getByLabel("Share link (plan embedded in the URL)").inputValue();
     expect(link).toContain("#plan=");
@@ -61,21 +54,6 @@ test.describe("tablet viewport", () => {
     await expect(page.getByLabel("Share link (plan embedded in the URL)")).toBeVisible();
   });
 });
-
-/** Screen position of a room-space (mm) point, derived from the live plan the
- *  same way the canvas fit() does: room centred, padded, uniform scale. */
-async function mmToScreen(page: import("@playwright/test").Page, mmX: number, mmY: number) {
-  const canvas = page.locator("canvas").first();
-  const box = (await canvas.boundingBox())!;
-  const view = await page.evaluate(() => window.__rpView!);
-  return {
-    x: box.x + view.x + mmX * view.scale,
-    y: box.y + view.y + mmY * view.scale,
-  };
-}
-
-const wallCount = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => window.__rpPlan!.walls.length);
 
 test.describe("CUJ 1: reshape the room", () => {
   test.beforeEach(async ({ page }) => {
@@ -189,9 +167,7 @@ test.describe("CUJ 2 and 3: catalog, collisions and AI review", () => {
 test.describe("boards and scale", () => {
   test("renames the board, creates a second board and switches between them", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "+ Add furniture" }).click();
-    await page.getByRole("button", { name: /MALM bed/i }).first().click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    await addCatalogItem(page);
     await page.getByLabel("Board title").fill("Studio A");
     await page.waitForTimeout(700); // autosave debounce
 
@@ -200,12 +176,12 @@ test.describe("boards and scale", () => {
     await expect(page.getByText("Studio A (current)")).toBeVisible();
     await page.getByRole("button", { name: "New board" }).click();
     await expect(page.getByLabel("Board title")).toHaveValue("Untitled board");
-    expect(await page.evaluate(() => window.__rpPlan!.furniture.length)).toBe(0);
+    expect(await furnitureCount(page)).toBe(0);
 
     await page.getByRole("button", { name: "My Boards" }).click();
     await page.getByRole("button", { name: "Open board Studio A" }).click();
     await expect(page.getByLabel("Board title")).toHaveValue("Studio A");
-    expect(await page.evaluate(() => window.__rpPlan!.furniture.length)).toBe(1);
+    expect(await furnitureCount(page)).toBe(1);
   });
 
   test("shows a zoom-aware scale bar", async ({ page }) => {
