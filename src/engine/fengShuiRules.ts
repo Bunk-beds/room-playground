@@ -1,6 +1,7 @@
 import type { DeterministicResult, FengShuiFinding, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 import {
   castRay,
+  clamp,
   clearanceCorners,
   detectCollisions,
   furnitureCorners,
@@ -15,9 +16,8 @@ import {
   type Pt,
 } from "./geometry";
 
-export const ENGINE_VERSION = "det-core/1.0";
+const ENGINE_VERSION = "det-core/1.0";
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function finding(
   ruleId: string,
@@ -289,7 +289,7 @@ function concaveCorners(plan: RoomPlan): Pt[] {
 }
 
 /** Minimum clearance on the two local ±x sides of a bed. */
-export function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): number {
+function sideClearanceMm(plan: RoomPlan, bed: PlacedFurniture): number {
   const rot = (bed.rotationDeg * Math.PI) / 180;
   const sideDir = { x: Math.cos(rot), y: Math.sin(rot) }; // local +x
   const probes: Array<{ dir: Pt }> = [

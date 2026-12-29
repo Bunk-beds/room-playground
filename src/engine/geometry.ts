@@ -82,8 +82,11 @@ function orient(a: Pt, b: Pt, c: Pt): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+/** Shared numeric clamp; every clamping call site routes through this. */
+export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
 /** True when segments ab and cd cross or touch (including collinear overlap). */
-export function segmentsIntersect(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+function segmentsIntersect(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   const o1 = Math.sign(orient(a, b, c));
   const o2 = Math.sign(orient(a, b, d));
   const o3 = Math.sign(orient(c, d, a));
@@ -153,7 +156,7 @@ export function segmentIntersectsPolygon(from: Pt, to: Pt, poly: Pt[]): boolean 
   return false;
 }
 
-export function wallById(plan: RoomPlan, wallId?: string): RoomWall | undefined {
+function wallById(plan: RoomPlan, wallId?: string): RoomWall | undefined {
   return plan.walls.find((w) => w.wallId === wallId);
 }
 
@@ -180,7 +183,7 @@ export function roomCentroid(plan: RoomPlan): Pt {
   return { x: x / plan.walls.length, y: y / plan.walls.length };
 }
 
-export interface WallSpan {
+interface WallSpan {
   start: Pt;
   end: Pt;
   wall: RoomWall;
@@ -240,7 +243,7 @@ export function pillarPolygon(el: ArchitecturalElement): Pt[] | null {
   return rectCorners(el.xMm, el.yMm, el.widthMm, el.depthMm ?? el.widthMm, el.rotationDeg ?? 0);
 }
 
-export type CollisionKind = "outside-room" | "overlap" | "door-swing" | "radiator" | "pillar";
+type CollisionKind = "outside-room" | "overlap" | "door-swing" | "radiator" | "pillar";
 
 export interface Collision {
   itemId: string;

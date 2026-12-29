@@ -7,7 +7,7 @@ import {
 } from "@/types/room";
 import { buildAnalyzePrompt } from "./promptBuilder";
 
-const clamp = (min: number, max: number, v: number) => Math.min(max, Math.max(min, v));
+import { clamp } from "@/engine/geometry";
 
 const LlmFindingSchema = z.object({
   severity: z.enum(["critical", "warning", "positive"]),
@@ -41,7 +41,7 @@ function degradedReport(req: AnalyzeRequest): FengShuiReport {
   return {
     engineVersion: "analyze-api/1.0",
     degraded: true,
-    totalScore: clamp(1, 100, ergonomics + formSchool),
+    totalScore: clamp(ergonomics + formSchool, 1, 100),
     breakdown: { ergonomics, formSchool, visualBalanceAi: 0, zoningAi: 0, styleAlignmentAi: 0 },
     findings,
     recommendations: [],
@@ -153,7 +153,7 @@ export async function handleAnalyze(req: {
       json: {
         engineVersion: "analyze-api/1.0",
         degraded: false,
-        totalScore: clamp(1, 100, ergonomics + formSchool + ai),
+        totalScore: clamp(ergonomics + formSchool + ai, 1, 100),
         breakdown: {
           ergonomics,
           formSchool,

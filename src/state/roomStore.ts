@@ -3,7 +3,7 @@ import { DESIGN_DEFAULTS, type ArchitecturalElement, type Design, type PlacedFur
 
 const HISTORY_LIMIT = 50;
 
-export interface RoomStoreState {
+interface RoomStoreState {
   plan: RoomPlan;
   past: RoomPlan[];
   future: RoomPlan[];

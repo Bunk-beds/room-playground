@@ -1,6 +1,7 @@
 import type { ArchitecturalElement, RoomPlan } from "@/types/room";
 import { formatDimension } from "@/engine/units";
 import { wallLengthMm } from "@/engine/wallEdit";
+import { clamp } from "@/engine/geometry";
 
 export interface ElementsPanelProps {
   plan: RoomPlan;
@@ -18,8 +19,6 @@ const TYPE_LABEL: Record<ArchitecturalElement["type"], string> = {
   radiator: "Radiator",
   pillar: "Pillar",
 };
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function newElement(type: ArchitecturalElement["type"], plan: RoomPlan): ArchitecturalElement {
   const id = `el-${Date.now().toString(36)}`;
