@@ -560,6 +560,8 @@ export function RoomCanvas({
             { ...item, xMm: snapped.xMm, yMm: snapped.yMm },
             displayPlan,
             displayPlan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM,
+            // Slope-aware silhouette when a slanted house is configured.
+            displayPlan.design,
           );
           const tx = clamped.xMm;
           const ty = clamped.yMm;

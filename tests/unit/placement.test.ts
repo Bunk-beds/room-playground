@@ -109,3 +109,51 @@ describe("stopAtWall", () => {
     }
   });
 });
+
+describe("slope-aware placement", () => {
+  const tilted = { floorSlopeDeg: 10, floorSlopeAxis: "x" as const };
+  const flatDesign = { floorSlopeDeg: 0, floorSlopeAxis: "x" as const };
+  // 4000 x 3000 room, descent toward +x. Wardrobe: 1600 wide, 600 deep, 2000 tall.
+  const wardrobe = (over: Partial<PlacedFurniture> = {}) =>
+    item({ widthMm: 1600, depthMm: 600, heightMm: 2000, ...over });
+  const overhang = 2000 * Math.sin((10 * Math.PI) / 180);
+
+  it("pushes an item off a DOWNHILL wall by the top-edge overhang", () => {
+    const plan = createRectangleRoom();
+    const clamped = clampPlacedFurniture(wardrobe({ xMm: 3900, yMm: 1500 }), plan, 15, tilted);
+    // silhouette max x (base edge + overhang) stops at the skirting face
+    expect(clamped.xMm).toBeCloseTo(4000 - 15 - 800 - overhang, 0);
+    const topEdge = clamped.xMm + 800 + overhang;
+    expect(4000 - topEdge).toBeGreaterThanOrEqual(15 - 0.5);
+    // the base itself is pushed further off the wall than flat placement
+    expect(4000 - (clamped.xMm + 800)).toBeGreaterThan(15);
+  });
+
+  it("lets the base end flush against an UPHILL wall", () => {
+    const plan = createRectangleRoom();
+    const clamped = clampPlacedFurniture(wardrobe({ xMm: 100, yMm: 1500 }), plan, 15, tilted);
+    // overhang points away from the left (uphill) wall, so base behavior is flat
+    expect(clamped.xMm).toBe(815);
+  });
+
+  it("matches flat behavior with design undefined or slope 0", () => {
+    const plan = createRectangleRoom();
+    const bed = item({ xMm: 100, yMm: 1500 });
+    const noDesign = clampPlacedFurniture(bed, plan, 15);
+    expect(clampPlacedFurniture(bed, plan, 15, flatDesign)).toEqual(noDesign);
+    expect(stopAtWall(bed, { wallId: "w1", startMm: { x: 0, y: 0 }, endMm: { x: 0, y: 3000 } }, 15, flatDesign))
+      .toEqual(stopAtWall(bed, { wallId: "w1", startMm: { x: 0, y: 0 }, endMm: { x: 0, y: 3000 } }, 15));
+  });
+
+  it("stopAtWall measures the top edge on a downhill wall", () => {
+    const rightWall = { wallId: "w3", startMm: { x: 4000, y: 0 }, endMm: { x: 4000, y: 3000 } };
+    const res = stopAtWall(wardrobe({ xMm: 2000, yMm: 1500 }), rightWall, 15, tilted);
+    expect(res.xMm).toBeCloseTo(4000 - 15 - 800 - overhang, 0);
+  });
+
+  it("stopAtWall keeps the base flush on an uphill wall (gap opens at the top)", () => {
+    const leftWall = { wallId: "w1", startMm: { x: 0, y: 0 }, endMm: { x: 0, y: 3000 } };
+    const res = stopAtWall(wardrobe({ xMm: 2000, yMm: 1500 }), leftWall, 15, tilted);
+    expect(res.xMm).toBe(815);
+  });
+});
