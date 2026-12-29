@@ -1006,17 +1006,22 @@ export function RoomCanvas({
                 );
               })}
             </Group>
-            {/* floor area reference mark at the room centroid; below furniture so
+            {/* floor area reference mark inside the top-left corner; below furniture so
                 drags still hit items first. Canvas text has no font-variant-numeric,
                 so tabular digits are not expressible here; the fixed-decimal area
                 string barely changes width anyway. */}
             {(() => {
               const areaMm2 = roomAreaMm2(displayPlan);
               if (displayPlan.walls.length === 0 || areaMm2 <= 0) return null;
+              // top-left interior corner, not the centroid: the centroid sits
+              // under the empty-room hint and under center-placed furniture
+              const vs = roomVertices(displayPlan);
+              const minX = Math.min(...vs.map((v) => v.x));
+              const minY = Math.min(...vs.map((v) => v.y));
               return (
                 <Text
-                  x={centroid.x}
-                  y={centroid.y}
+                  x={minX + 400}
+                  y={minY + 400}
                   text={formatArea(plan.unitsDisplay, areaMm2)}
                   fontSize={64}
                   fill={pal.label}
