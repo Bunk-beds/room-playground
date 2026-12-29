@@ -149,6 +149,22 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const cz = (minZ + maxZ) / 2;
     const span = Math.max(maxX - minX, maxZ - minZ, 3);
 
+    // Floor slope: plan x/y map to world x/z; floor drops toward the larger
+    // coordinate along the descent axis. Pivot is the room centroid (cx, cz).
+    const slopeRad = ((design?.floorSlopeDeg ?? 0) * Math.PI) / 180;
+    const slopeAxis = design?.floorSlopeAxis ?? "x";
+    // World axis perpendicular to descent: descent +x tilts about world Z, descent +z about world X.
+    const slopePerp = new THREE.Vector3(slopeAxis === "x" ? 0 : 1, slopeAxis === "x" ? 1 : 0, 0);
+    // Negative angle about Z drops the +x side; positive angle about X drops the +z side.
+    const slopeTilt = slopeAxis === "x" ? -slopeRad : slopeRad;
+    const ux = slopeAxis === "x" ? 1 : 0;
+    const uz = slopeAxis === "y" ? 1 : 0;
+    const cxMm = cx * M;
+    const czMm = cz * M;
+    // Signed drop: points beyond the centroid along the descent axis sit lower (negative y).
+    const dropAt = (xMm: number, yMm: number) =>
+      (Math.tan(slopeRad) * ((xMm - cxMm) * ux + (yMm - czMm) * uz)) / M;
+
     camera.position.set(cx + span * 1.15, span * 0.95, cz + span * 1.15);
     controls.target.set(cx, 0.7, cz);
     controls.update();
@@ -186,7 +202,18 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
-      scene.add(floor);
+      if (slopeRad > 0) {
+        // Group at the room centroid keeps the tilt pivot exact; the ShapeGeometry
+        // centroid is not the room centroid, so tilt the group, not the mesh.
+        const g = new THREE.Group();
+        g.position.set(cx, 0, cz);
+        floor.position.set(-cx, 0, -cz);
+        g.add(floor);
+        g.rotateOnWorldAxis(slopePerp, slopeTilt);
+        scene.add(g);
+      } else {
+        scene.add(floor);
+      }
     }
 
     // Walls (translucent so you can orbit around and still see inside)
@@ -204,7 +231,8 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
 
     // Skirting strip width follows the design setting; design may be absent.
     const skirtingM = (design?.skirtingMm ?? DEFAULT_SKIRTING_MM) / M;
-    const skirtingPoly = skirtingM >= 0.001 ? plan.walls.map((w) => w.startMm) : null;
+    // ponytail: skirting base does not follow the sloped floor; out of scope
+    const skirtingPoly = skirtingM >= 0.001 && slopeRad === 0 ? plan.walls.map((w) => w.startMm) : null;
 
     for (const wl of plan.walls) {
       const dx = (wl.endMm.x - wl.startMm.x) / M;
@@ -363,8 +391,18 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
         emissiveIntensity: isSelected ? 0.22 : 0,
       });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(item.xMm / M, hMm / (2 * M), item.yMm / M);
+      // On a sloped floor furniture sits on the tilted plane; rugs and mirrors
+      // stay flat with a tiny epsilon so they read as floor coverings.
+      const flatOnFloor = slopeRad > 0 && (item.category === "rug" || item.category === "mirror");
+      const baseY = slopeRad > 0
+        ? -dropAt(item.xMm, item.yMm) + (flatOnFloor ? 0.002 : (hMm / (2 * M)) * Math.cos(slopeRad))
+        : hMm / (2 * M);
+      mesh.position.set(item.xMm / M, baseY, item.yMm / M);
       mesh.rotation.y = -(item.rotationDeg * Math.PI) / 180;
+      if (slopeRad > 0 && !flatOnFloor) {
+        // Same tilt sign as the floor group so the base sits flush on the plane.
+        mesh.rotateOnWorldAxis(slopePerp, slopeTilt);
+      }
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { instanceId: item.instanceId, item };
