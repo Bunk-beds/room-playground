@@ -154,7 +154,7 @@ export function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMo
     const slopeRad = ((design?.floorSlopeDeg ?? 0) * Math.PI) / 180;
     const slopeAxis = design?.floorSlopeAxis ?? "x";
     // World axis perpendicular to descent: descent +x tilts about world Z, descent +z about world X.
-    const slopePerp = new THREE.Vector3(slopeAxis === "x" ? 0 : 1, slopeAxis === "x" ? 1 : 0, 0);
+    const slopePerp = slopeAxis === "x" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
     // Negative angle about Z drops the +x side; positive angle about X drops the +z side.
     const slopeTilt = slopeAxis === "x" ? -slopeRad : slopeRad;
     const ux = slopeAxis === "x" ? 1 : 0;
