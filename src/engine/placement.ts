@@ -1,5 +1,8 @@
 import { furnitureCorners, pointInPolygon, type Pt } from "@/engine/geometry";
-import type { PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
+import { silhouetteCorners } from "@/engine/slope";
+import type { Design, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
+
+type SlopeDesign = Pick<Design, "floorSlopeDeg" | "floorSlopeAxis">;
 
 export const DEFAULT_SKIRTING_MM = 15;
 
@@ -44,7 +47,9 @@ function closestOnSegment(p: Pt, a: Pt, b: Pt): { point: Pt; dist: number } {
  * Move the item (rotation unchanged) so its rotation-aware bounding polygon
  * lies fully inside the room, keeping every corner at least `skirtingMm`
  * from the nearest wall segment. No-op when already inside. Exempt
- * categories (rug, mirror) are returned untouched.
+ * categories (rug, mirror) are returned untouched. With a `design` whose
+ * floorSlopeDeg > 0 the clamp uses the tilted top-edge silhouette (see
+ * slope.silhouetteCorners) so the top edge clears downhill walls.
  *
  * ponytail: one-corner-at-a-time relaxation, capped at 500 steps — fine for
  * drag-commit; if an item is bigger than the room it just stops best-effort.
@@ -53,6 +58,7 @@ export function clampPlacedFurniture(
   item: PlacedFurniture,
   plan: RoomPlan,
   skirtingMm: number = DEFAULT_SKIRTING_MM,
+  design?: SlopeDesign,
 ): PlacementResult {
   const unchanged: PlacementResult = { xMm: item.xMm, yMm: item.yMm, rotationDeg: item.rotationDeg };
   if (isPlacementExempt(item)) return unchanged;
@@ -63,7 +69,12 @@ export function clampPlacedFurniture(
   let changed = false;
 
   for (let step = 0; step < 500; step++) {
-    const corners = furnitureCorners({ ...item, xMm: x, yMm: y });
+    const placed = { ...item, xMm: x, yMm: y };
+    // On a sloped floor the clamp works on the tilted top-edge silhouette;
+    // without design (or at slope 0) this is the plain base footprint.
+    const corners = design
+      ? silhouetteCorners(placed, plan, design)
+      : furnitureCorners(placed);
     let push: Pt | null = null;
     for (const corner of corners) {
       // Nearest wall segment decides the push: segment-aware, so a concave
@@ -94,12 +105,15 @@ export function clampPlacedFurniture(
  * Position where the item's face (supporting line perpendicular to the wall)
  * contacts the wall's skirting face: the wall line offset inward by
  * `skirtingMm`. Rotation unchanged; no-op for exempt categories. The interior
- * side is taken from the item's current position relative to the wall.
+ * side is taken from the item's current position relative to the wall. With a
+ * `design` whose floorSlopeDeg > 0 the contact distance is measured from the
+ * tilted top-edge silhouette instead of the base footprint.
  */
 export function stopAtWall(
   item: PlacedFurniture,
   wall: RoomWall,
   skirtingMm: number = DEFAULT_SKIRTING_MM,
+  design?: SlopeDesign,
 ): PlacementResult {
   const unchanged: PlacementResult = { xMm: item.xMm, yMm: item.yMm, rotationDeg: item.rotationDeg };
   if (isPlacementExempt(item)) return unchanged;
@@ -107,8 +121,10 @@ export function stopAtWall(
   let n: Pt = { x: -u.y, y: u.x };
   const mid = { x: (wall.startMm.x + wall.endMm.x) / 2, y: (wall.startMm.y + wall.endMm.y) / 2 };
   if ((item.xMm - mid.x) * n.x + (item.yMm - mid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+  // plan is unused by silhouetteCorners (no centroid needed); stopAtWall has no plan.
+  const corners = design ? silhouetteCorners(item, undefined, design) : furnitureCorners(item);
   const minDist = Math.min(
-    ...furnitureCorners(item).map((c) => (c.x - wall.startMm.x) * n.x + (c.y - wall.startMm.y) * n.y),
+    ...corners.map((c) => (c.x - wall.startMm.x) * n.x + (c.y - wall.startMm.y) * n.y),
   );
   const shift = skirtingMm - minDist;
   return { xMm: Math.round(item.xMm + n.x * shift), yMm: Math.round(item.yMm + n.y * shift), rotationDeg: item.rotationDeg };
