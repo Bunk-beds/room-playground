@@ -7,13 +7,18 @@ async function selectMalMBed(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Close catalog" }).click();
 }
 
-test("selection bar stays one line on desktop", async ({ page }) => {
-  await selectMalMBed(page);
+test.describe("selection bar layout", () => {
+  // One-line design width is 1440 (styles.css ".selection-bar"); below that the
+  // 9-control bar wraps to two lines gracefully, all controls stay visible.
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test("selection bar stays one line on desktop", async ({ page }) => {
+    await selectMalMBed(page);
 
-  const bar = page.locator(".selection-bar");
-  await expect(bar).toBeVisible();
-  const box = (await bar.boundingBox())!;
-  expect(box.height).toBeLessThan(70);
+    const bar = page.locator(".selection-bar");
+    await expect(bar).toBeVisible();
+    const box = (await bar.boundingBox())!;
+    expect(box.height).toBeLessThan(70);
+  });
 });
 
 test.describe("touch targets", () => {
