@@ -5,6 +5,7 @@ import { detectCollisions, roomCentroid } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
 import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
+import { formatArea } from "@/engine/units";
 import {
   deleteBoard,
   decodePlanFromHash,
@@ -106,11 +107,10 @@ export default function App() {
   const collisionIds = useMemo(() => new Set(collisions.map((c) => c.itemId)), [collisions]);
   const deterministic = useMemo(() => evaluateRoomDeterministic(plan), [plan]);
   const statsText = useMemo(() => {
-    const area = roomAreaMm2(plan);
-    const areaText =
-      plan.unitsDisplay === "ft_in" ? `${(area / 92903.04).toFixed(1)} ft²` : `${(area / 1e6).toFixed(1)} m²`;
     const n = plan.furniture.length;
-    return `${areaText} · ${n} item${n === 1 ? "" : "s"} · ${Math.round(floorCoverage(plan) * 100)}% covered`;
+    return `${formatArea(plan.unitsDisplay, roomAreaMm2(plan))} · ${n} item${n === 1 ? "" : "s"} · ${Math.round(
+      floorCoverage(plan) * 100,
+    )}% covered`;
   }, [plan]);
 
   const addCatalogItem = useCallback(
