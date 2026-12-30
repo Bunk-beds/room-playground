@@ -69,6 +69,8 @@
 
 
 
+- **W3-E 3D collision feedback (1c70298)**: dragging furniture in 3D tints the item red and shows an "Overlaps <labels>" chip when the live footprint hits another obstacle or a door-swing/radiator/pillar zone; pure overlappingLabels() in engine/collisionFeedback.ts mirrors detectCollisions semantics; drop commit path unchanged. 262 unit tests.
+
 ## In progress
 
 (none)
@@ -113,3 +115,4 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.pw-browsers" npx playwright test
 - Max 4 concurrent, one worktree + branch each, disjoint write scopes, lead reviews every diff before merge, one retry cap per task. Author is never the reviewer (AGENTS.md).
 - Workers die silently: verify every commit yourself (git show --stat, read the diff, re-run gates in its worktree). Never trust a summary.
 - **Keep this TODO.md updated on every merge.**
+- Workflow breakages seen in wave 3 (do not rediscover): background servers do NOT survive between bash calls here, so build + vite preview + playwright must run in ONE shell invocation; `pkill -f` patterns containing the port string self-match the calling shell, so kill the preview by saved PID (or `fuser -k <port>/tcp`); throwaway playwright configs must be deleted before committing and never live in the main tree.
