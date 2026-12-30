@@ -49,6 +49,8 @@
 
 - **3D furniture models (task-37, 91a4c1a)**: procedural group models for all 11 categories in `src/engine/furnitureModels3d.ts` (bbox-fit, base y=0, front +z), Room3DView wired to groups with recursive raycast + selection emissive, unit tests for all 11 categories. 221 unit tests.
 
+- **Batch-2 ponytail cleanups (A8, 87cb18e)**: three point-to-segment copies merged into one exported `closestOnSegment` in geometry.ts (degenerate-segment behavior verified identical); `nudgePushesHistory` moved to plain module `src/state/nudge.ts`, killing the react-refresh eslint-disable and both konva vi.mock stubs (A3 reviewer lane-A finding closed). Net -18 lines, 239 tests unchanged. rotatePoint cleanup skipped as already-done; one inline modulo left in roomStore.ts:108 (backlog note below).
+
 - **Batch-2 api review gaps closed (A4b, 061ba12)**: Openings (user-controlled el ids/wallIds) moved inside the UNTRUSTED block + delimiter-limitation comment; LLM arrays capped (.max(10) findings / .max(20) recs) + merged findings sliced to the 100 cap so valid replies never degrade; envNumber trim/empty guard (empty .env value no longer locks out); PORT guarded 1-65535. 239 unit tests.
 
 - **Batch-2 api hardening (A4, 8c90eb4)**: context.style + deterministic findings moved inside the UNTRUSTED_USER_TEXT block; LlmFinding/LlmRecommendation caps mirror FengShuiReport; merged report Zod-validated with degraded fallback; rate limits check-before-charge (over-limit requests no longer burn the daily budget; limit N now means N/hour inclusive); turnstile 12s AbortController timeout; NaN env guards; `api:dev` loads .env via tsx --env-file-if-exists. 236 unit tests.
@@ -66,7 +68,8 @@
 ## Backlog (priority order)
 
 3. **Feature-rich extras (pick up as time allows)** *(wave 1 shipped: align-to-wall, area label; wave 2 shipped: open plan + studio presets; dim snapping skipped — no furniture resize path)*: remaining candidates = PDF/print export, more presets (L-shaped already exists), room-type labels.
-4. **Ponytail-audit remainder**: DONE (cleanup batch, task-39). lz-string → CompressionStream stays REJECTED by lead (sync hash contract load-bearing at startup + e2e).
+4. **Backlog notes**: roomStore.ts:108 inline modulo → `normalizeDeg` from elementEdit (one-liner, fold into next state-touching merge); api/analyze.ts redundant spread + apiHelpers mock dedupe (from w-audit-api, deferred — api owner attention); A8 reviewer optional helper moves.
+5. **Ponytail-audit remainder**: DONE (cleanup batch, task-39). lz-string → CompressionStream stays REJECTED by lead (sync hash contract load-bearing at startup + e2e).
 
 ## Known trade-offs (won't fix unless asked)
 
