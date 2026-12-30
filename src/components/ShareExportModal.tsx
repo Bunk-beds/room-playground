@@ -8,10 +8,12 @@ interface ShareExportModalProps {
   plan: RoomPlan;
   stageRef: RefObject<Konva.Stage | null>;
   onImport: (plan: RoomPlan) => void;
+  /** Hands the stage raster to App, which shows the print document. */
+  onPrint: (image: string) => void;
   onClose: () => void;
 }
 
-export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExportModalProps) {
+export function ShareExportModal({ plan, stageRef, onImport, onPrint, onClose }: ShareExportModalProps) {
   const [copied, setCopied] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,6 +41,12 @@ export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExp
     a.href = url;
     a.download = "room-plan.png";
     a.click();
+  };
+
+  const printPlan = () => {
+    const stage = stageRef.current;
+    if (!stage) return setImportError("Canvas is not ready yet.");
+    onPrint(stage.toDataURL({ mimeType: "image/png", pixelRatio: 2 }));
   };
 
   const onFile = async (file: File) => {
@@ -70,6 +78,9 @@ export function ShareExportModal({ plan, stageRef, onImport, onClose }: ShareExp
         <div className="modal-actions" style={{ justifyContent: "flex-start" }}>
           <button onClick={() => downloadPlanJson(plan)}>Download JSON</button>
           <button onClick={exportPng}>Export PNG</button>
+          <button aria-label="Print or save the plan as PDF" onClick={printPlan}>
+            Print / Save PDF
+          </button>
           <button onClick={() => fileRef.current?.click()}>Import JSON</button>
           <input
             ref={fileRef}

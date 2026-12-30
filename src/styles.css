@@ -904,3 +904,37 @@ button:active {
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
 }
+/* Print document: hidden on screen, replaces the app UI in print media. */
+.print-doc {
+  display: none;
+}
+
+@media print {
+  /* Hide the app without collapsing layout: display:none would resize the
+     canvas container to 0x0 and crash the Konva redraw. Out-of-flow + hidden
+     keeps the canvas sized and starts the print doc at the page top. */
+  .app {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+  .print-doc {
+    display: block;
+    padding: 24px;
+    color: #1a1a1a;
+    background: #fff;
+  }
+  .print-doc h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+  }
+  .print-doc-dims {
+    margin: 0 0 16px;
+    color: #444;
+    font-variant-numeric: tabular-nums;
+  }
+  .print-doc img {
+    width: 100%;
+    height: auto;
+  }
+}

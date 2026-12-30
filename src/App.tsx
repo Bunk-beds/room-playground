@@ -3,6 +3,7 @@ import type Konva from "konva";
 import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
 import { detectCollisions } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
+import { scoreDeltaLabel } from "@/engine/scoreDelta";
 import { findFreeSpot } from "@/engine/placement";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
 import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
@@ -32,6 +33,7 @@ import { DesignPanel } from "@/components/DesignPanel";
 import { SelectionBar } from "@/components/SelectionBar";
 import { FengShuiPanel } from "@/components/FengShuiPanel";
 import { ShareExportModal } from "@/components/ShareExportModal";
+import { PrintView } from "@/components/PrintView";
 
 function initialBoard(): StoredBoard {
   const fromHash = window.location.hash ? decodePlanFromHash(window.location.hash) : {};
@@ -104,6 +106,7 @@ export default function App() {
   }, []);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [printImage, setPrintImage] = useState<string | null>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
   const lastNudgeAt = useRef(0);
 
@@ -293,8 +296,28 @@ export default function App() {
 
   const selected = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
 
+  // Move/rotate commits share this path so a score change always toasts.
+  const commitFurniture = useCallback(
+    (id: string, patch: Partial<PlacedFurniture>) => {
+      const after = evaluateRoomDeterministic({
+        ...plan,
+        furniture: plan.furniture.map((f) => (f.instanceId === id ? { ...f, ...patch } : f)),
+      }).ergonomics;
+      actions.updateFurniture(id, patch, true);
+      const label = scoreDeltaLabel(deterministic.ergonomics, after);
+      if (label) pushToast(label);
+    },
+    [plan, deterministic, actions, pushToast],
+  );
+
+  // window.print runs after the print document has rendered.
+  useEffect(() => {
+    if (printImage) window.print();
+  }, [printImage]);
+
   return (
-    <div className="app">
+    <>
+      <div className="app">
       <header className="toolbar">
         <span className="brand">Room Playground</span>
         <input
@@ -373,7 +396,7 @@ export default function App() {
             extendOnDrag={bayMode}
             dark={theme === "dark"}
             onSelect={actions.select}
-            onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
+            onMoveCommit={(id, x, y) => commitFurniture(id, { xMm: x, yMm: y })}
             onElementChange={actions.updateElement}
             onItemTransform={(id, patch) => actions.updateFurniture(id, patch, true)}
             onWallsChange={actions.setWalls}
@@ -389,8 +412,8 @@ export default function App() {
               snapEnabled={snapEnabled}
               dark={theme === "dark"}
               onSelect={actions.select}
-              onMoveCommit={(id, x, y) => actions.updateFurniture(id, { xMm: x, yMm: y }, true)}
-              onRotateCommit={(id, deg) => actions.updateFurniture(id, { rotationDeg: deg }, true)}
+              onMoveCommit={(id, x, y) => commitFurniture(id, { xMm: x, yMm: y })}
+              onRotateCommit={(id, deg) => commitFurniture(id, { rotationDeg: deg })}
             />
           </Suspense>
         )}
@@ -482,10 +505,16 @@ export default function App() {
           plan={plan}
           stageRef={stageRef}
           onImport={actions.setPlan}
+          onPrint={(image) => {
+            setPrintImage(image);
+            setShowShareModal(false);
+          }}
           onClose={() => setShowShareModal(false)}
         />
       )}
-    </div>
+      </div>
+      {printImage && <PrintView title={boardName} plan={plan} image={printImage} />}
+    </>
   );
 }
 declare global {
