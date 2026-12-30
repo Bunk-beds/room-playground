@@ -43,6 +43,11 @@ const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
 const ROTATE_DEG_PER_PX = 0.4; // drag sensitivity for selected-furniture rotation (tunable knob)
 
+const EYE_HEIGHT_M = 1.6; // first-person camera height while walking
+const WALK_SPEED_MPS = 2.2; // walk speed (tunable knob)
+const LOOK_RAD_PER_PX = 0.005; // drag-to-look sensitivity (tunable knob)
+const MOVE_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+
 const GLASS_STYLE: Record<"clear" | "tinted" | "frosted", { color: number; opacity: number; roughness: number }> = {
   clear: { color: 0xdfe9f0, opacity: 0.15, roughness: 0.05 },
   // Dark grey-green, near-opaque: reads as darkened colored glass, not pale haze.
@@ -70,6 +75,12 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
   // item, editing the plan, toggling theme); only the Reset camera button re-frames.
   const camRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const lastResetRef = useRef(0);
+  const [walk, setWalk] = useState(false);
+  const walkRef = useRef(false);
+  // Orbit camera saved when Walk turns on; restored exactly when Walk turns off.
+  const orbitCamRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  // Imperative walk toggle registered by the scene effect, so Walk never rebuilds the scene.
+  const walkApiRef = useRef<((on: boolean) => void) | null>(null);
 
   // Keep latest callbacks in refs so the Three.js scene doesn't tear down on prop changes
   const cbRef = useRef({ onSelect, onMoveCommit, onRotateCommit, snapEnabled });
@@ -182,7 +193,27 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
       camera.position.set(cx + span * 1.15, span * 0.95, cz + span * 1.15);
       controls.target.set(cx, 0.7, cz);
     }
-    controls.update();
+    // A scene rebuild mid-walk must keep orbit disabled and the walk camera;
+    // update() would clamp the walk camera (1m look target < minDistance), so
+    // walk frames drive orientation with lookAt instead (see animate).
+    controls.enabled = !walkRef.current;
+    if (!walkRef.current) controls.update();
+
+    // Walk-mode camera switch, called imperatively from the Walk button.
+    walkApiRef.current = (on: boolean) => {
+      walkRef.current = on;
+      if (on) {
+        orbitCamRef.current = { pos: camera.position.clone(), target: controls.target.clone() };
+        camera.position.set(cx, EYE_HEIGHT_M, cz);
+        controls.target.set(cx, EYE_HEIGHT_M, cz - 1);
+        controls.enabled = false;
+      } else if (orbitCamRef.current) {
+        camera.position.copy(orbitCamRef.current.pos);
+        controls.target.copy(orbitCamRef.current.target);
+        controls.enabled = true;
+        controls.update();
+      }
+    };
 
     // Lighting: bright enough that pale furniture hexes read clearly through
     // the translucent walls at the default camera, in both themes.
@@ -435,6 +466,33 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
       furnitureGroups.push(group);
     }
 
+    // Walk mode: drag-to-look (no pointer-lock API, headless-e2e safe) + WASD/arrows.
+    let look: { yaw: number; pitch: number; lastX: number; lastY: number } | null = null;
+    const keys = new Set<string>();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!walkRef.current) return;
+      const k = e.key.toLowerCase();
+      if (!MOVE_KEYS.has(k)) return;
+      // Capture phase: swallow movement keys so the App arrow-nudge cannot fire while walking.
+      e.preventDefault();
+      e.stopPropagation();
+      keys.add(k);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keys.delete(e.key.toLowerCase());
+    };
+    const onBlur = () => keys.clear();
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    const fwd = new THREE.Vector3();
+    const rightV = new THREE.Vector3();
+    const moveV = new THREE.Vector3();
+    const lookDir = new THREE.Vector3();
+    const UP = new THREE.Vector3(0, 1, 0);
+    const clock = new THREE.Clock();
+
     // Raycaster for clicking & dragging furniture on the y=0 floor plane
     const raycaster = new THREE.Raycaster();
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -455,6 +513,17 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
+      if (walkRef.current) {
+        // Drag-to-look: seed yaw/pitch from the current view direction.
+        camera.getWorldDirection(lookDir);
+        look = {
+          yaw: Math.atan2(-lookDir.x, -lookDir.z),
+          pitch: Math.asin(THREE.MathUtils.clamp(lookDir.y, -1, 1)),
+          lastX: e.clientX,
+          lastY: e.clientY,
+        };
+        return;
+      }
       setPointer(e);
       const hits = raycaster.intersectObjects(furnitureGroups, true);
       if (hits.length > 0) {
@@ -486,6 +555,18 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (look) {
+        look.yaw -= (e.clientX - look.lastX) * LOOK_RAD_PER_PX;
+        look.pitch = THREE.MathUtils.clamp(look.pitch + (e.clientY - look.lastY) * LOOK_RAD_PER_PX, -1.45, 1.45);
+        look.lastX = e.clientX;
+        look.lastY = e.clientY;
+        const cp = Math.cos(look.pitch);
+        lookDir.set(-Math.sin(look.yaw) * cp, Math.sin(look.pitch), -Math.cos(look.yaw) * cp);
+        // Steer via the orbit target 1m ahead: OrbitControls.update() then just
+        // lookAt(target), so damping never fights the look direction.
+        controls.target.copy(camera.position).addScaledVector(lookDir, 1);
+        return;
+      }
       if (!dragging) return;
       if ("rot" in dragging) {
         dragging.moved = true;
@@ -502,6 +583,10 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     };
 
     const onPointerUp = () => {
+      if (look) {
+        look = null;
+        return;
+      }
       if (!dragging) return;
       const d = dragging;
       dragging = null;
@@ -537,7 +622,35 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     let raf = 0;
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      controls.update();
+      const dt = Math.min(clock.getDelta(), 0.1);
+      if (walkRef.current) {
+        // Walk frames never call controls.update(): its radius/polar clamps
+        // would fight the 1m look target. Orientation is lookAt-driven.
+        if (keys.size > 0) {
+          // WASD/arrows move on the floor plane; camera and target translate
+          // together so movement is a pure translation.
+          camera.getWorldDirection(fwd);
+          fwd.y = 0;
+          if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+          fwd.normalize();
+          rightV.crossVectors(fwd, UP);
+          moveV.set(0, 0, 0);
+          if (keys.has("w") || keys.has("arrowup")) moveV.add(fwd);
+          if (keys.has("s") || keys.has("arrowdown")) moveV.sub(fwd);
+          if (keys.has("d") || keys.has("arrowright")) moveV.add(rightV);
+          if (keys.has("a") || keys.has("arrowleft")) moveV.sub(rightV);
+          if (moveV.lengthSq() > 0) {
+            moveV.normalize().multiplyScalar(WALK_SPEED_MPS * dt);
+            camera.position.add(moveV);
+            // ponytail: flat eye height, no sloped-floor follow or wall collision
+            camera.position.y = EYE_HEIGHT_M;
+            controls.target.add(moveV);
+          }
+        }
+        camera.lookAt(controls.target);
+      } else {
+        controls.update();
+      }
       // e2e hook: camera position must survive selection / plan edits.
       (window as unknown as { __rpCam3d?: number[] }).__rpCam3d = camera.position.toArray();
       renderer.render(scene, camera);
@@ -546,8 +659,12 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
 
     return () => {
       camRef.current = { pos: camera.position.clone(), target: controls.target.clone() };
+      walkApiRef.current = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
       host.removeEventListener("pointerdown", onPointerDown, { capture: true });
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
@@ -569,7 +686,27 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} aria-label="3D Three.js room view" />
       <div className="iso-controls" aria-label="3D view controls">
-        <button onClick={() => setResetTick((t) => t + 1)}>Reset camera</button>
+        <button
+          aria-label="Walk mode"
+          aria-pressed={walk}
+          onClick={() => {
+            const next = !walk;
+            setWalk(next);
+            walkApiRef.current?.(next);
+          }}
+        >
+          Walk
+        </button>
+        <button
+          onClick={() => {
+            // Reset re-frames to the orbit default and always leaves walk mode.
+            walkRef.current = false;
+            setWalk(false);
+            setResetTick((t) => t + 1);
+          }}
+        >
+          Reset camera
+        </button>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
           Ceiling: {formatDimension(ceilingMm, plan.unitsDisplay)}
           <input
@@ -583,7 +720,9 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
           />
         </label>
         <span className="small">
-          Drag empty space to orbit · Scroll to zoom · Drag furniture to move · Shift-drag furniture to rotate
+          {walk
+            ? "WASD or arrow keys to move · Drag to look around"
+            : "Drag empty space to orbit · Scroll to zoom · Drag furniture to move · Shift-drag furniture to rotate"}
         </span>
       </div>
     </div>
