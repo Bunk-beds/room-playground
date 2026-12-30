@@ -297,7 +297,10 @@ export default function App() {
 
   const selected = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
 
-  // Move/rotate commits share this path so a score change always toasts.
+  // Pointer commits (2D/3D drag-move, 3D rotate) share this path so their
+  // score change toasts. Button/keyboard rotate and arrow nudge deliberately
+  // do not: they are discrete small steps or held repeats that would spam.
+  // (Consistency gap for rotate buttons/handle logged in TODO backlog.)
   const commitFurniture = useCallback(
     (id: string, patch: Partial<PlacedFurniture>) => {
       const after = evaluateRoomDeterministic({
