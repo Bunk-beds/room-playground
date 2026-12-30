@@ -10,8 +10,10 @@ test("3D: shift-drag rotates the item; plain drag moves it", async ({ page }) =>
   await page.waitForTimeout(1_000);
   const box = await canvas.boundingBox();
   if (!box) throw new Error("3D canvas has no bounding box");
+  // 55% down: the procedural bed model's silhouette sits slightly lower than
+  // the old full-height box, so the exact canvas centre can ray-pass above it.
   const fx = box.x + box.width * 0.5;
-  const fy = box.y + box.height * 0.5;
+  const fy = box.y + box.height * 0.55;
 
   // First press-release selects the item without moving it.
   await page.mouse.move(fx, fy);

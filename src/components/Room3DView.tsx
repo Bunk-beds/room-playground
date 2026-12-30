@@ -6,6 +6,7 @@ import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { interiorNormal, roomCentroid, roomPolygon, wallSpan } from "@/engine/geometry";
 import { floorDropMm, slopeRad } from "@/engine/slope";
 import { normalizeDeg } from "@/engine/elementEdit";
+import { buildFurnitureModel } from "@/engine/furnitureModels3d";
 import { DEFAULT_SKIRTING_MM } from "@/engine/placement";
 import { snapMm } from "@/engine/snap";
 import { formatDimension } from "@/engine/units";
@@ -392,41 +393,41 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
       }
     }
 
-    // Furniture meshes (interactive: click to select, drag to move on floor)
-    const furnitureMeshes: THREE.Mesh[] = [];
+    // Furniture models (interactive: click to select, drag to move on floor)
+    const furnitureGroups: THREE.Object3D[] = [];
     for (const item of plan.furniture) {
       const hMm = item.heightMm ?? DEFAULT_HEIGHT_MM[item.category] ?? 800;
-      const geo = new THREE.BoxGeometry(item.widthMm / M, hMm / M, item.depthMm / M);
       const isSelected = item.instanceId === selectedId;
-      const mat = new THREE.MeshStandardMaterial({
-        color: CAT_HEX[item.category] ?? CAT_HEX.other,
-        roughness: 0.7,
-        emissive: isSelected ? 0x0f6b5c : 0x000000,
-        emissiveIntensity: isSelected ? 0.22 : 0,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
+      const group = buildFurnitureModel(
+        item.category,
+        item.widthMm / M,
+        hMm / M,
+        item.depthMm / M,
+        CAT_HEX[item.category] ?? CAT_HEX.other,
+      );
+      // Models have their base at y=0, so no half-height offset like the old box.
       // On a sloped floor furniture sits on the tilted plane; rugs and mirrors
       // stay flat with a tiny epsilon so they read as floor coverings.
       const flatOnFloor = slopeRadVal > 0 && (item.category === "rug" || item.category === "mirror");
       const baseY = slopeRadVal > 0
-        ? -dropAt(item.xMm, item.yMm) + (flatOnFloor ? 0.002 : (hMm / (2 * M)) * Math.cos(slopeRadVal))
-        : hMm / (2 * M);
-      mesh.position.set(item.xMm / M, baseY, item.yMm / M);
-      mesh.rotation.y = -(item.rotationDeg * Math.PI) / 180;
+        ? -dropAt(item.xMm, item.yMm) + (flatOnFloor ? 0.002 : 0)
+        : 0;
+      group.position.set(item.xMm / M, baseY, item.yMm / M);
+      group.rotation.y = -(item.rotationDeg * Math.PI) / 180;
       if (slopeRadVal > 0 && !flatOnFloor) {
         // Same tilt sign as the floor group so the base sits flush on the plane.
-        mesh.rotateOnWorldAxis(slopePerp, slopeTilt);
+        group.rotateOnWorldAxis(slopePerp, slopeTilt);
       }
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.userData = { instanceId: item.instanceId, item };
-      const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geo),
-        new THREE.LineBasicMaterial({ color: isSelected ? 0x0f6b5c : 0x3d3a33 }),
-      );
-      mesh.add(edges);
-      scene.add(mesh);
-      furnitureMeshes.push(mesh);
+      group.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const m = mesh.material as THREE.MeshStandardMaterial;
+        m.emissive.setHex(isSelected ? 0x0f6b5c : 0x000000);
+        m.emissiveIntensity = isSelected ? 0.22 : 0;
+      });
+      group.userData = { instanceId: item.instanceId, item };
+      scene.add(group);
+      furnitureGroups.push(group);
     }
 
     // Raycaster for clicking & dragging furniture on the y=0 floor plane
@@ -436,8 +437,8 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     const hitPoint = new THREE.Vector3();
     // With `rot` = game-style yaw rotation of the selected item; without = floor-drag move.
     let dragging:
-      | { mesh: THREE.Mesh; offsetX: number; offsetZ: number; moved: boolean }
-      | { mesh: THREE.Mesh; moved: boolean; rot: { startDeg: number; startClientX: number; deg: number } }
+      | { mesh: THREE.Object3D; offsetX: number; offsetZ: number; moved: boolean }
+      | { mesh: THREE.Object3D; moved: boolean; rot: { startDeg: number; startClientX: number; deg: number } }
       | null = null;
 
     const setPointer = (e: PointerEvent) => {
@@ -450,9 +451,12 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
       setPointer(e);
-      const hits = raycaster.intersectObjects(furnitureMeshes, false);
+      const hits = raycaster.intersectObjects(furnitureGroups, true);
       if (hits.length > 0) {
-        const mesh = hits[0]!.object as THREE.Mesh;
+        // Hit lands on a child mesh; walk up to the furniture group that carries the id.
+        let mesh: THREE.Object3D | null = hits[0]!.object;
+        while (mesh && mesh.userData.instanceId === undefined) mesh = mesh.parent;
+        if (!mesh) return;
         // ponytail: select deferred to pointerup — selecting here changed
         // selectedId, which rebuilt the scene mid-drag and dropped `dragging`.
         if (e.shiftKey || e.altKey) {
