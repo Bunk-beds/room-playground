@@ -64,13 +64,23 @@ describe("evaluateRoomDeterministic", () => {
     expect(result.ergonomics).toBe(31);
   });
 
-  it("flags a bed in the doorway corridor (coffin position)", () => {
-    // base room: door on the bottom wall centered at x=2000
+  it("does not flag a bed 2m from the door (beyond the 1500mm corridor cap)", () => {
+    // base room: door on the bottom wall centered at x=2000, bed 2000mm deep from it
     const result = evaluateRoomDeterministic(
       planWith([{ category: "bed", xMm: 2000, yMm: 1000, widthMm: 1500, depthMm: 2000 }]),
     );
+    expect(ruleIds(result)).not.toContain("fs.coffin-position");
+  });
+
+  it("flags a bed within 1.5m of the door (coffin position)", () => {
+    // bed center 800mm from the door wall, on the door axis
+    const result = evaluateRoomDeterministic(
+      planWith([{ category: "bed", xMm: 2000, yMm: 2200, widthMm: 1500, depthMm: 1200 }]),
+    );
     expect(ruleIds(result)).toContain("fs.coffin-position");
     expect(result.formSchool).toBeLessThan(35);
+    const f = result.findings.find((x) => x.ruleId === "fs.coffin-position")!;
+    expect(f.explanation).toContain("(heuristic)");
   });
 
   it("does not flag a bed placed against a side wall", () => {
@@ -203,7 +213,7 @@ describe("evaluateRoomDeterministic", () => {
 
   it("uses the desk as the anchor in a home office", () => {
     const result = evaluateRoomDeterministic(
-      planWith([{ category: "desk", xMm: 2000, yMm: 1000, widthMm: 1200, depthMm: 600 }], {
+      planWith([{ category: "desk", xMm: 2000, yMm: 2200, widthMm: 1200, depthMm: 600 }], {
         roomType: "home_office",
       }),
     );

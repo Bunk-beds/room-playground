@@ -63,6 +63,13 @@ function themeFromStorage(): "light" | "dark" {
   }
 }
 
+// Arrow nudges inside this window coalesce into a single undo entry, so a
+// held arrow key cannot flush the whole history stack.
+const NUDGE_COALESCE_MS = 300;
+// eslint-disable-next-line react-refresh/only-export-components -- exported only so the pure coalesce decision stays unit-testable
+export const nudgePushesHistory = (lastNudgeAt: number, now: number): boolean =>
+  now - lastNudgeAt >= NUDGE_COALESCE_MS;
+
 export default function App() {
   const [initial] = useState(() => initialBoard());
   const { state, actions } = useRoomStore(useMemo(() => initial.plan, []));
@@ -90,6 +97,7 @@ export default function App() {
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const stageRef = useRef<Konva.Stage | null>(null);
+  const lastNudgeAt = useRef(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -256,7 +264,10 @@ export default function App() {
         e.key === "ArrowUp" ? [0, -step] : e.key === "ArrowDown" ? [0, step] : e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : null;
       if (nudge && sel) {
         e.preventDefault();
-        actions.updateFurniture(sel.instanceId, { xMm: sel.xMm + nudge[0], yMm: sel.yMm + nudge[1] }, true);
+        const now = performance.now();
+        const pushHistory = nudgePushesHistory(lastNudgeAt.current, now);
+        lastNudgeAt.current = now;
+        actions.updateFurniture(sel.instanceId, { xMm: sel.xMm + nudge[0], yMm: sel.yMm + nudge[1] }, pushHistory);
         return;
       }
       if (e.key.toLowerCase() === "r") {

@@ -114,8 +114,8 @@ export const PlacedFurnitureSchema = z.object({
   label: z.string().min(1).max(60),
   category: FurnitureCategorySchema,
   layer: z.enum(["floor", "obstacle"]),
-  xMm: z.number(), // center X
-  yMm: z.number(), // center Y
+  xMm: z.number().min(-100_000).max(100_000), // center X, bounded like walls
+  yMm: z.number().min(-100_000).max(100_000), // center Y, bounded like walls
   widthMm: DimensionMmSchema,
   depthMm: DimensionMmSchema,
   heightMm: DimensionMmSchema.optional(),
