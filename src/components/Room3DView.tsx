@@ -717,6 +717,9 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     return () => {
       camRef.current = { pos: camera.position.clone(), target: controls.target.clone() };
       walkApiRef.current = null;
+      // The DOM chip outlives the scene: a mid-drag plan change (Escape, undo,
+      // nudge) rebuilds this effect, so clear the hint here or it sticks.
+      setCollisionHint(null);
       cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("keydown", onKeyDown, { capture: true });
