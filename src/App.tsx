@@ -64,8 +64,6 @@ function themeFromStorage(): "light" | "dark" {
   }
 }
 
-
-
 export default function App() {
   const [initial] = useState(() => initialBoard());
   const { state, actions } = useRoomStore(useMemo(() => initial.plan, []));
