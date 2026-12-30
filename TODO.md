@@ -51,7 +51,7 @@
 
 ## In progress
 
-- (nothing in flight)
+- **Batch-1 fixes (a2dde2e)**: P0 findFreeSpot placement (add/dup), findings labels + ruleId dedupe, catalog fetch cache + sheet auto-close on add, 3d-orbit settle-poll, audit/full-audit.md. 227 unit, 36 e2e.
 
 ## Approved, awaiting merge
 
