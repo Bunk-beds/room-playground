@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlacedFurniture } from "@/types/room";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import { furnitureCorners, pointInRoom } from "@/engine/geometry";
-import { clampPlacedFurniture, nearestWall, stopAtWall } from "@/engine/placement";
+import { clampPlacedFurniture, findFreeSpot, nearestWall, stopAtWall } from "@/engine/placement";
 import { makeItem } from "./helpers";
 
 // 4000 x 3000 rectangle, walls start at (0,0).
@@ -171,5 +171,47 @@ describe("slope-aware placement", () => {
     const leftWall = { wallId: "w1", startMm: { x: 0, y: 0 }, endMm: { x: 0, y: 3000 } };
     const res = stopAtWall(wardrobe({ xMm: 2000, yMm: 1500 }), leftWall, 15, tilted);
     expect(res.xMm).toBe(815);
+  });
+});
+
+describe("findFreeSpot", () => {
+  it("returns the centroid in an empty room with no door-swing conflict", () => {
+    const plan = createRectangleRoom();
+    plan.architecturalElements = []; // no door -> centroid is free
+    const spot = findFreeSpot(plan, 960, 2070, "obstacle");
+    expect(spot).toEqual({ xMm: 2000, yMm: 1500 });
+  });
+
+  it("does not overlap an existing item at the centroid (two beds)", () => {
+    const plan = createRectangleRoom();
+    const first = { ...item({ instanceId: "f1", widthMm: 960, depthMm: 2070, xMm: 2000, yMm: 1500 }) };
+    plan.furniture = [first];
+    const spot = findFreeSpot(plan, 960, 2070, "obstacle");
+    expect(spot).not.toEqual({ xMm: 2000, yMm: 1500 });
+    const corners = furnitureCorners({ ...first, xMm: spot.xMm, yMm: spot.yMm });
+    expect(corners.every((c) => pointInRoom(plan, c))).toBe(true);
+  });
+
+  it("skips door-swing zones", () => {
+    const plan = createRectangleRoom();
+    // default preset has a door on the bottom wall centered on the centroid row
+    const spot = findFreeSpot(plan, 960, 2070, "obstacle");
+    expect(spot.yMm).not.toBe(1500);
+  });
+
+  it("finds an inside spot in a concave room whose vertex centroid is outside", () => {
+    const plan = createRectangleRoom();
+    // L-shape notch cut from the top-right: 4000x3000 minus 2000x1500
+    plan.walls = [
+      { wallId: "a", startMm: { x: 0, y: 0 }, endMm: { x: 4000, y: 0 } },
+      { wallId: "b", startMm: { x: 4000, y: 0 }, endMm: { x: 4000, y: 1500 } },
+      { wallId: "c", startMm: { x: 4000, y: 1500 }, endMm: { x: 2000, y: 1500 } },
+      { wallId: "d", startMm: { x: 2000, y: 1500 }, endMm: { x: 2000, y: 3000 } },
+      { wallId: "e", startMm: { x: 2000, y: 3000 }, endMm: { x: 0, y: 3000 } },
+      { wallId: "f", startMm: { x: 0, y: 3000 }, endMm: { x: 0, y: 0 } },
+    ];
+    plan.architecturalElements = [];
+    const spot = findFreeSpot(plan, 800, 800, "obstacle");
+    expect(pointInRoom(plan, { x: spot.xMm, y: spot.yMm })).toBe(true);
   });
 });

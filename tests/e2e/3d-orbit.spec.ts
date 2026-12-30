@@ -14,6 +14,18 @@ async function dragOnCanvas(page: Page, fx: number, fy: number) {
   await page.waitForTimeout(600); // let OrbitControls damping settle
 }
 
+async function settleCam(page: Page) {
+  let last: number[] | null = null;
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const cur = await page.evaluate(() => (window as unknown as { __rpCam3d: number[] }).__rpCam3d);
+    if (last && Math.hypot(cur[0]! - last[0]!, cur[1]! - last[1]!, cur[2]! - last[2]!) < 0.001) return cur;
+    last = cur;
+    await page.waitForTimeout(120);
+  }
+  return last!;
+}
+
 async function expectOrbit(page: Page, fx: number, fy: number, label: string) {
   const canvas = page.locator('div[aria-label="3D Three.js room view"] canvas');
   const before = await canvas.screenshot();
@@ -50,8 +62,9 @@ test.describe("3D camera orbit", () => {
     await page.waitForTimeout(1_000);
 
     await dragOnCanvas(page, 0.25, 0.25); // orbit away from the default camera
-    await page.waitForTimeout(1500); // let OrbitControls damping settle fully
-    const camBefore = await page.evaluate(() => (window as unknown as { __rpCam3d: number[] }).__rpCam3d);
+    // OrbitControls damping settles per-frame; poll until the camera is still
+    // (a fixed wait is flaky on low-fps headless runs).
+    const camBefore = await settleCam(page);
 
     const box = await canvas.boundingBox();
     if (!box) throw new Error("3D canvas has no bounding box");

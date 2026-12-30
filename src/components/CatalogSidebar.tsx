@@ -8,6 +8,22 @@ import { CategoryThumbnail } from "./FurnitureArt";
 const CATEGORIES: readonly (typeof FurnitureCategorySchema.options)[number][] =
   FurnitureCategorySchema.options;
 
+// The catalog is static seed data: cache the fetch promise at module scope so
+// reopening the sheet reuses the list instead of re-downloading 205 items.
+let catalogPromise: Promise<CatalogItem[]> | null = null;
+function loadCatalog(): Promise<CatalogItem[]> {
+  if (!catalogPromise) {
+    catalogPromise = fetch("/catalog.uk-eu.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => data as CatalogItem[])
+      .catch((e: Error) => {
+        catalogPromise = null;
+        throw e;
+      });
+  }
+  return catalogPromise;
+}
+
 interface CatalogSidebarProps {
   units: DisplayUnits;
   onAdd: (item: CatalogItem) => void;
@@ -24,9 +40,8 @@ export function CatalogSidebar({ units, onAdd, onAddCustom }: CatalogSidebarProp
   const [maxDepth, setMaxDepth] = useState("");
 
   useEffect(() => {
-    fetch("/catalog.uk-eu.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((data) => setCatalog(data as CatalogItem[]))
+    loadCatalog()
+      .then((data) => setCatalog(data))
       .catch((e: Error) => setLoadError(e.message));
   }, []);
 

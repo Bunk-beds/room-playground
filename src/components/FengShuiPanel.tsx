@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { DeterministicResult, FengShuiReport, RoomPlan } from "@/types/room";
 import { URL_HASH_WARN_CHARS } from "@/types/room";
+import { collapseFindings } from "@/engine/findings";
 
 interface FengShuiPanelProps {
   plan: RoomPlan;
@@ -77,9 +78,9 @@ export function FengShuiPanel({ plan, deterministic, onSelectItem }: FengShuiPan
 
       <h3 style={{ fontSize: 13, margin: "10px 0 6px" }}>Findings</h3>
       {report && report.degraded === false && (
-        <FindingsList findings={report.findings.filter((f) => f.source === "ai")} onSelectItem={onSelectItem} />
+        <FindingsList findings={report.findings.filter((f) => f.source === "ai")} plan={plan} onSelectItem={onSelectItem} />
       )}
-      <FindingsList findings={deterministic.findings} onSelectItem={onSelectItem} />
+      <FindingsList findings={deterministic.findings} plan={plan} onSelectItem={onSelectItem} />
       {report && !report.degraded && report.recommendations.length > 0 && (
         <>
           <h3 style={{ fontSize: 13, margin: "10px 0 6px" }}>Recommendations</h3>
@@ -113,17 +114,32 @@ function ScoreBar({ label, value, max }: { label: string; value: number; max: nu
   );
 }
 
+function labelFor(plan: RoomPlan | undefined, id: string): string {
+  if (!plan) return id;
+  const item = plan.furniture.find((f) => f.instanceId === id);
+  if (item) return item.label;
+  const el = plan.architecturalElements.find((e) => e.id === id);
+  if (el) {
+    const n = id.match(/(\d+)$/)?.[1];
+    const base = el.type === "door" && el.isPrimaryEntry ? "Entry door" : el.type.charAt(0).toUpperCase() + el.type.slice(1);
+    return n ? `${base} ${n}` : base;
+  }
+  return "Item";
+}
+
 function FindingsList({
   findings,
+  plan,
   onSelectItem,
 }: {
   findings: FengShuiReport["findings"];
+  plan?: RoomPlan;
   onSelectItem: (id: string) => void;
 }) {
   if (findings.length === 0) return <p className="notice">No findings for this group.</p>;
   return (
     <div>
-      {findings.map((f, i) => (
+      {collapseFindings(findings).map((f, i) => (
         <div key={`${f.ruleId}-${i}`} className={`finding ${f.severity}`}>
           <div className="title">{f.title}</div>
           <div className="body">{f.explanation}</div>
@@ -131,7 +147,7 @@ function FindingsList({
             <div className="body">
               {f.affectedItemIds.map((id) => (
                 <button key={id} style={{ padding: "0 4px", marginRight: 4 }} onClick={() => onSelectItem(id)}>
-                  {id}
+                  {labelFor(plan, id)}
                 </button>
               ))}
             </div>

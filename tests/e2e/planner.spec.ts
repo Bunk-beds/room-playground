@@ -49,7 +49,8 @@ test.describe("tablet viewport", () => {
     await expect(page.getByLabel("Furniture catalog")).toBeVisible();
     await page.getByRole("button", { name: /MALM bed/i }).first().tap();
     await expect(page.getByText(/Selected: MALM bed/i)).toBeVisible();
-    await page.getByRole("button", { name: "Close catalog" }).tap();
+    if (await page.getByRole("button", { name: "Close catalog" }).isVisible().catch(() => false))
+      await page.getByRole("button", { name: "Close catalog" }).tap();
     await page.getByRole("button", { name: "Share / Export" }).tap();
     await expect(page.getByLabel("Share link (plan embedded in the URL)")).toBeVisible();
   });
@@ -118,20 +119,26 @@ test.describe("CUJ 2 and 3: catalog, collisions and AI review", () => {
     await expect(page.getByRole("button", { name: "+ Add furniture" })).toBeVisible();
   });
 
-  test("adds a custom desk and flags the overlap with a catalog item", async ({ page }) => {
-    // catalog items and custom items both drop at the room centroid,
-    // so the second one overlaps the first
+  test("adds a custom desk and does not drop it on top of a catalog item", async ({ page }) => {
+    // Items are now placed at the first free spot, not the shared centroid,
+    // so adding a custom desk after a bed must not overlap it.
     await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    // adding closes the sheet; reopen it for the custom-furniture modal
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
     await page.getByRole("button", { name: "+ Custom furniture" }).click();
     await page.getByLabel("Label").fill("Test desk");
     await page.getByLabel("Width (cm)").fill("120");
     await page.getByLabel("Depth (cm)").fill("60");
     await page.getByRole("button", { name: "Add to room" }).click();
-    await page.getByRole("button", { name: "Close catalog" }).click();
+    if (await page.getByRole("button", { name: "Close catalog" }).isVisible().catch(() => false))
+      await page.getByRole("button", { name: "Close catalog" }).click();
     await expect(page.getByText(/Selected: Test desk/i)).toBeVisible();
-    // deterministic findings list shows the overlap collision
-    await expect(page.getByText(/overlaps/i).first()).toBeVisible();
+    const items = await page.evaluate(() => window.__rpPlan!.furniture.map((f) => ({ x: f.xMm, y: f.yMm })));
+    expect(items).toHaveLength(2);
+    expect(items[0]!.x !== items[1]!.x || items[0]!.y !== items[1]!.y).toBe(true);
+    // no overlap finding should be raised for the fresh placement
+    await expect(page.getByText(/overlaps/i)).toHaveCount(0);
   });
 
   test("shows the mocked AI review report end to end", async ({ page }) => {

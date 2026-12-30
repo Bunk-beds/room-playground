@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type Konva from "konva";
 import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
-import { detectCollisions, roomCentroid } from "@/engine/geometry";
+import { detectCollisions } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
+import { findFreeSpot } from "@/engine/placement";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
 import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
 import { DEFAULT_SKIRTING_MM, nearestWall, stopAtWall } from "@/engine/placement";
@@ -117,7 +118,7 @@ export default function App() {
 
   const addCatalogItem = useCallback(
     (item: CatalogItem) => {
-      const c = roomCentroid(plan);
+      const spot = findFreeSpot(plan, item.widthMm, item.depthMm, item.layer, plan.design?.skirtingMm ?? undefined, plan.design);
       const instanceId = nextInstanceId();
       actions.addFurniture({
         instanceId,
@@ -125,8 +126,8 @@ export default function App() {
         label: item.name.split(",")[0]!,
         category: item.category,
         layer: item.layer,
-        xMm: Math.round(c.x),
-        yMm: Math.round(c.y),
+        xMm: spot.xMm,
+        yMm: spot.yMm,
         widthMm: item.widthMm,
         depthMm: item.depthMm,
         heightMm: item.heightMm ?? undefined,
@@ -134,6 +135,7 @@ export default function App() {
         frontClearanceMm: item.defaultFrontClearanceMm,
       });
       actions.select(instanceId);
+      setCatalogOpen(false);
       pushToast(`Added ${item.name.split(",")[0]}`);
     },
     [actions, plan, pushToast],
@@ -141,15 +143,15 @@ export default function App() {
 
   const addCustomItem = useCallback(
     (draft: CustomFurnitureDraft) => {
-      const c = roomCentroid(plan);
+      const spot = findFreeSpot(plan, draft.widthMm, draft.depthMm, draft.layer, plan.design?.skirtingMm ?? undefined, plan.design);
       const item: PlacedFurniture = {
         instanceId: nextInstanceId(),
         catalogId: null,
         label: draft.label,
         category: draft.category,
         layer: draft.layer,
-        xMm: Math.round(c.x),
-        yMm: Math.round(c.y),
+        xMm: spot.xMm,
+        yMm: spot.yMm,
         widthMm: draft.widthMm,
         depthMm: draft.depthMm,
         rotationDeg: 0,
@@ -209,12 +211,13 @@ export default function App() {
   // Shared by the Ctrl/Cmd+D shortcut and the SelectionBar Duplicate button.
   const duplicateItem = useCallback(
     (item: PlacedFurniture) => {
-      const copy = { ...item, instanceId: nextInstanceId(), xMm: item.xMm + 150, yMm: item.yMm + 150 };
+      const spot = findFreeSpot(plan, item.widthMm, item.depthMm, item.layer, plan.design?.skirtingMm ?? undefined, plan.design);
+      const copy = { ...item, instanceId: nextInstanceId(), xMm: spot.xMm, yMm: spot.yMm };
       actions.addFurniture(copy);
       actions.select(copy.instanceId);
       pushToast(`Duplicated ${item.label}`);
     },
-    [actions, pushToast],
+    [actions, plan, pushToast],
   );
 
   // Keyboard shortcuts; ignore while typing in form fields.

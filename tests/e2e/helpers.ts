@@ -16,8 +16,12 @@ export async function mmToScreen(page: Page, mmX: number, mmY: number) {
 export async function addCatalogItem(page: Page, name: RegExp = /MALM bed/i) {
   await page.getByRole("button", { name: "+ Add furniture" }).click();
   await expect(page.getByLabel("Furniture catalog")).toBeVisible();
+  // the catalog loads async on first open; wait for the list before clicking
+  await expect(page.locator(".catalog-item").first()).toBeVisible();
   await page.getByRole("button", { name }).first().click();
-  await page.getByRole("button", { name: "Close catalog" }).click();
+  // adding closes the sheet automatically; close it only if it is still open
+  const close = page.getByRole("button", { name: "Close catalog" });
+  if (await close.isVisible().catch(() => false)) await close.click();
 }
 
 export const wallCount = (page: Page) =>

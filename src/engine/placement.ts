@@ -1,4 +1,16 @@
-import { furnitureCorners, interiorNormal, pointInPolygon, roomPolygon, wallUnit, type Pt } from "@/engine/geometry";
+import {
+  doorSwingPolygon,
+  furnitureCorners,
+  interiorNormal,
+  pillarPolygon,
+  pointInPolygon,
+  polygonsOverlap,
+  radiatorPolygon,
+  roomCentroid,
+  roomPolygon,
+  wallUnit,
+  type Pt,
+} from "@/engine/geometry";
 import { silhouetteCorners } from "@/engine/slope";
 import type { Design, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 
@@ -125,4 +137,79 @@ export function stopAtWall(
   );
   const shift = skirtingMm - minDist;
   return { xMm: Math.round(item.xMm + n.x * shift), yMm: Math.round(item.yMm + n.y * shift), rotationDeg: item.rotationDeg };
+}
+
+/**
+ * Find a free spot for a new furniture item: the room centroid, then square
+ * rings around it (250 mm steps), each candidate clamped inside the room
+ * (skirting/slope aware) and rejected if it overlaps existing obstacle
+ * furniture or a door-swing/radiator/pillar zone. Falls back to the centroid.
+ * Floor-layer items (rugs) only need to be inside the room.
+ */
+export function findFreeSpot(
+  plan: RoomPlan,
+  widthMm: number,
+  depthMm: number,
+  layer: PlacedFurniture["layer"],
+  skirtingMm: number = DEFAULT_SKIRTING_MM,
+  design?: SlopeDesign,
+): { xMm: number; yMm: number } {
+  const centroid = roomCentroid(plan);
+  const poly = roomPolygon(plan);
+  const base: PlacedFurniture = {
+    instanceId: "__candidate__",
+    catalogId: null,
+    label: "",
+    category: "other",
+    layer,
+    xMm: Math.round(centroid.x),
+    yMm: Math.round(centroid.y),
+    widthMm,
+    depthMm,
+    rotationDeg: 0,
+    frontClearanceMm: 0,
+  };
+  const trySpot = (x: number, y: number): { xMm: number; yMm: number } | null => {
+    const item = { ...base, xMm: x, yMm: y };
+    const res = layer === "floor" ? { xMm: item.xMm, yMm: item.yMm, rotationDeg: 0 } : clampPlacedFurniture(item, plan, skirtingMm, design);
+    const placed = { ...item, xMm: res.xMm, yMm: res.yMm };
+    const corners = furnitureCorners(placed);
+    if (!corners.every((c) => pointInPolygon(c, poly))) return null;
+    if (layer === "floor") return { xMm: res.xMm, yMm: res.yMm };
+    const zones: Pt[][] = [];
+    for (const el of plan.architecturalElements) {
+      const swing = doorSwingPolygon(plan, el);
+      if (swing) zones.push(swing);
+      const rad = radiatorPolygon(plan, el);
+      if (rad) zones.push(rad);
+      const pil = pillarPolygon(el);
+      if (pil) zones.push(pil);
+    }
+    for (const other of plan.furniture) {
+      if (other.layer !== "obstacle") continue;
+      if (polygonsOverlap(corners, furnitureCorners(other))) return null;
+    }
+    for (const z of zones) if (polygonsOverlap(corners, z)) return null;
+    return { xMm: res.xMm, yMm: res.yMm };
+  };
+  const first = trySpot(base.xMm, base.yMm);
+  if (first) return first;
+  const maxRing = Math.ceil(Math.hypot(roomPolygon(plan).reduce((m, p) => Math.max(m, Math.hypot(p.x - centroid.x, p.y - centroid.y)), 0), 0)) / 250 + 1;
+  for (let k = 1; k <= maxRing; k++) {
+    const off = k * 250;
+    for (const [dx, dy] of [
+      [off, 0],
+      [0, off],
+      [-off, 0],
+      [0, -off],
+      [off, off],
+      [off, -off],
+      [-off, off],
+      [-off, -off],
+    ] as Array<[number, number]>) {
+      const spot = trySpot(Math.round(centroid.x + dx), Math.round(centroid.y + dy));
+      if (spot) return spot;
+    }
+  }
+  return { xMm: Math.round(centroid.x), yMm: Math.round(centroid.y) };
 }
