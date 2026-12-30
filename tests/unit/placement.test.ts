@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { PlacedFurniture } from "@/types/room";
+import { DESIGN_DEFAULTS, type PlacedFurniture } from "@/types/room";
 import { createRectangleRoom } from "@/engine/roomPresets";
 import { furnitureCorners, pointInRoom } from "@/engine/geometry";
-import { clampPlacedFurniture, findFreeSpot, nearestWall, stopAtWall } from "@/engine/placement";
+import { clampPlacedFurniture, findFreeSpot, nearestWall, stopAtWall, wallGapMm } from "@/engine/placement";
 import { makeItem } from "./helpers";
 
 // 4000 x 3000 rectangle, walls start at (0,0).
@@ -213,5 +213,47 @@ describe("findFreeSpot", () => {
     plan.architecturalElements = [];
     const spot = findFreeSpot(plan, 800, 800, "obstacle");
     expect(pointInRoom(plan, { x: spot.xMm, y: spot.yMm })).toBe(true);
+  });
+});
+
+describe("wallGapMm", () => {
+  const planWith = (skirtingMm: number) => ({
+    ...createRectangleRoom(),
+    design: { ...DESIGN_DEFAULTS, skirtingMm },
+  });
+
+  it("measures to the wall line when skirting is 0", () => {
+    // bed (1600 x 2000) at x=1000: left edge sits 200mm from the left wall
+    expect(wallGapMm(planWith(0), item({ xMm: 1000, yMm: 1500 }))).toBe(200);
+  });
+
+  it("subtracts the skirting from the wall gap", () => {
+    expect(wallGapMm(planWith(15), item({ xMm: 1000, yMm: 1500 }))).toBe(185);
+  });
+
+  it("falls back to the default skirting when the plan has no design", () => {
+    expect(wallGapMm(createRectangleRoom(), item({ xMm: 1000, yMm: 1500 }))).toBe(185);
+  });
+
+  it("accounts for rotation via the rotated footprint", () => {
+    // 45° bed at (1500, 1500): nearest corner sits 1500 - (800+1000)/sqrt(2)
+    // from the left and top walls alike
+    const nearest = 1500 - 1800 / Math.SQRT2;
+    expect(wallGapMm(planWith(15), item({ xMm: 1500, yMm: 1500, rotationDeg: 45 }))).toBeCloseTo(
+      nearest - 15,
+      6,
+    );
+  });
+
+  it("is 0 when flush with the skirting face or pushed into it", () => {
+    // clamped position: footprint edge exactly on the skirting face
+    expect(wallGapMm(planWith(15), item({ xMm: 815, yMm: 1500 }))).toBe(0);
+    // overlap with the skirting zone clamps to 0, never negative
+    expect(wallGapMm(planWith(15), item({ xMm: 810, yMm: 1500 }))).toBe(0);
+  });
+
+  it("reports the smallest clearance for an item far from all walls", () => {
+    // room centre: 500mm to the top/bottom walls, 1200mm to the side walls
+    expect(wallGapMm(planWith(15), item({ xMm: 2000, yMm: 1500 }))).toBe(485);
   });
 });

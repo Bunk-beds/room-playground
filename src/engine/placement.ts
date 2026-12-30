@@ -12,6 +12,7 @@ import {
   wallUnit,
   type Pt,
 } from "@/engine/geometry";
+import { nearestWallGap } from "@/engine/measure";
 import { silhouetteCorners } from "@/engine/slope";
 import type { Design, PlacedFurniture, RoomPlan, RoomWall } from "@/types/room";
 
@@ -42,6 +43,16 @@ export function nearestWall(plan: RoomPlan, item: PlacedFurniture): RoomWall | n
     }
   }
   return best;
+}
+
+/**
+ * Smallest gap (mm) from the rotated footprint to the nearest skirting face,
+ * clamped at 0 when the item touches or overlaps it.
+ */
+export function wallGapMm(plan: RoomPlan, item: PlacedFurniture): number {
+  const skirtingMm = plan.design?.skirtingMm ?? DEFAULT_SKIRTING_MM;
+  const gap = nearestWallGap(plan, item);
+  return gap ? Math.max(0, gap.distanceMm - skirtingMm) : 0;
 }
 
 /**

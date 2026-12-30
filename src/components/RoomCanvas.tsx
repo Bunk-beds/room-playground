@@ -6,6 +6,7 @@ import type { ArchitecturalElement, PlacedFurniture, RoomPlan, RoomWall } from "
 import { nearestObstacleGap, nearestWallGap, roomAreaMm2 } from "@/engine/measure";
 import {
   doorSwingPolygon,
+  furnitureCorners,
   interiorNormal,
   pillarPolygon,
   radiatorPolygon,
@@ -22,7 +23,7 @@ import {
 } from "@/engine/elementEdit";
 import { addVertexAt, extendVertexBay, moveVertex, moveWall, removeVertexAt, roomVertices, setWallLength, snapVertexOrtho, wallLengthMm } from "@/engine/wallEdit";
 import { snapFurniturePosition, snapMm, type SnapGuide } from "@/engine/snap";
-import { clampPlacedFurniture, DEFAULT_SKIRTING_MM } from "@/engine/placement";
+import { clampPlacedFurniture, DEFAULT_SKIRTING_MM, isPlacementExempt, wallGapMm } from "@/engine/placement";
 import { displayToMm, formatArea, formatDimension } from "@/engine/units";
 import { FurnitureShape } from "./FurnitureArt";
 
@@ -536,6 +537,13 @@ export function RoomCanvas({
     () => (activeItem ? nearestObstacleGap(displayPlan, activeItem) : null),
     [displayPlan, activeItem],
   );
+  // Skirting-aware wall gap: only items that must stop short of the wall care,
+  // and only once the gap is wide enough to be worth reading.
+  const skirtingGap = useMemo(() => {
+    if (!activeItem || isPlacementExempt(activeItem)) return null;
+    const gap = wallGapMm(displayPlan, activeItem);
+    return gap > 1 ? gap : null;
+  }, [displayPlan, activeItem]);
 
   const renderFurniture = (item: PlacedFurniture) => {
     const selected = item.instanceId === selectedId;
@@ -1285,6 +1293,40 @@ export function RoomCanvas({
                   );
                 })(),
             )}
+            {skirtingGap !== null && activeItem && (() => {
+              const text = `${formatDimension(Math.round(skirtingGap), plan.unitsDisplay)} from wall`;
+              const fs = 95;
+              const pw = text.length * fs * 0.62 + 56;
+              const ph = fs * 1.5;
+              // sit just below the rotated footprint so the pill never covers the item
+              const py = Math.max(...furnitureCorners(activeItem).map((c) => c.y)) + 120 + ph / 2;
+              return (
+                <Group x={activeItem.xMm} y={py} listening={false}>
+                  <Rect
+                    x={-pw / 2}
+                    y={-ph / 2}
+                    width={pw}
+                    height={ph}
+                    cornerRadius={ph / 2}
+                    fill={pal.pill}
+                    stroke={pal.gapWall}
+                    // 1.5 screen px at any zoom
+                    strokeWidth={1.5 / view.scale}
+                  />
+                  <Text
+                    text={text}
+                    x={-pw / 2}
+                    y={-ph / 2}
+                    width={pw}
+                    height={ph}
+                    align="center"
+                    verticalAlign="middle"
+                    fontSize={fs}
+                    fill={pal.ink}
+                  />
+                </Group>
+              );
+            })()}
           </Group>
         </Layer>
       </Stage>

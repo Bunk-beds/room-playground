@@ -2,10 +2,13 @@ import { useState } from "react";
 import type { DisplayUnits, PlacedFurniture } from "@/types/room";
 import { formatDimension } from "@/engine/units";
 import { normalizeDeg } from "@/engine/elementEdit";
+import { isPlacementExempt } from "@/engine/placement";
 
 export interface SelectionBarProps {
   item: PlacedFurniture;
   units: DisplayUnits;
+  // Skirting-aware gap in mm from the caller; the bar has no room plan.
+  wallGapMm?: number;
   onRotate: (deltaDeg: number) => void;
   onSetRotation: (deg: number) => void;
   onAlignWall?: () => void;
@@ -13,7 +16,7 @@ export interface SelectionBarProps {
   onDelete: () => void;
 }
 
-export function SelectionBar({ item, units, onRotate, onSetRotation, onAlignWall, onDuplicate, onDelete }: SelectionBarProps) {
+export function SelectionBar({ item, units, wallGapMm, onRotate, onSetRotation, onAlignWall, onDuplicate, onDelete }: SelectionBarProps) {
   const dims = `${formatDimension(item.widthMm, units)} × ${formatDimension(item.depthMm, units)}`;
 
   // Draft angle, re-synced during render (React's derived-state pattern)
@@ -58,6 +61,11 @@ export function SelectionBar({ item, units, onRotate, onSetRotation, onAlignWall
       <span className="small" title="Width × depth" style={{ whiteSpace: "nowrap" }}>
         {dims}
       </span>
+      {wallGapMm !== undefined && wallGapMm > 1 && !isPlacementExempt(item) && (
+        <span className="small" title="Distance to the nearest wall face" style={{ whiteSpace: "nowrap" }}>
+          wall gap: {formatDimension(Math.round(wallGapMm), units)}
+        </span>
+      )}
       <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }} title="Rotation angle">
         <input
           type="number"
