@@ -56,6 +56,19 @@ describe("hash encoding", () => {
 });
 
 describe("JSON import", () => {
+  it("rejects furniture coordinates beyond ±100000mm", () => {
+    const plan = samplePlan();
+    plan.furniture[0]!.xMm = 1e12;
+    const { plan: bad, error } = parsePlanJson(JSON.stringify(plan));
+    expect(bad).toBeUndefined();
+    expect(error).toBeTruthy();
+    plan.furniture[0]!.xMm = 1000;
+    plan.furniture[0]!.yMm = -1e12;
+    const bad2 = parsePlanJson(JSON.stringify(plan));
+    expect(bad2.plan).toBeUndefined();
+    expect(bad2.error).toBeTruthy();
+  });
+
   it("parses a valid plan", () => {
     const { plan, error } = parsePlanJson(JSON.stringify(samplePlan()));
     expect(error).toBeUndefined();

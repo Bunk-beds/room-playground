@@ -125,7 +125,7 @@ export function evaluateRoomDeterministic(plan: RoomPlan): DeterministicResult {
       // Coffin position: anchor directly in the doorway corridor.
       if (alignedWithDoorway(plan, primaryDoor, center)) {
         formSchool -= 8;
-        findings.push(finding("fs.coffin-position", "critical", `${anchor.label} sits directly in line with the entry door`, "Form School treats a bed or desk aligned with the doorway path as coffin position. Shift it off the door axis.", [anchor.instanceId, primaryDoor.id]));
+        findings.push(finding("fs.coffin-position", "critical", `${anchor.label} sits directly in line with the entry door`, "Form School treats a bed or desk aligned with the doorway path as coffin position. Shift it off the door axis. (heuristic)", [anchor.instanceId, primaryDoor.id]));
       }
     }
   }
@@ -206,12 +206,13 @@ function doorCenterMm(plan: RoomPlan, door: { wallId?: string; offsetMm?: number
 function alignedWithDoorway(plan: RoomPlan, door: { wallId?: string; offsetMm?: number; widthMm: number }, center: Pt): boolean {
   const d = doorWallPoint(plan, door);
   if (!d) return false;
-  const { u, len, mid: doorMid } = d;
+  const { u, mid: doorMid } = d;
   const n = { x: -u.y, y: u.x };
   // corridor: within half door width along the wall axis, and on one side only
   const alongDist = Math.abs((center.x - doorMid.x) * u.x + (center.y - doorMid.y) * u.y);
   const sideDist = Math.abs((center.x - doorMid.x) * n.x + (center.y - doorMid.y) * n.y);
-  return alongDist < door.widthMm / 2 && sideDist > 0 && sideDist < len;
+  // ponytail: 1500mm depth cap is the lead-ruled heuristic for "in line with the doorway"; raise only with user feedback.
+  return alongDist < door.widthMm / 2 && sideDist > 0 && sideDist < 1500;
 }
 
 // Edge midpoint farthest along `dir` from the item centre.

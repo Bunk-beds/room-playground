@@ -49,9 +49,11 @@
 
 - **3D furniture models (task-37, 91a4c1a)**: procedural group models for all 11 categories in `src/engine/furnitureModels3d.ts` (bbox-fit, base y=0, front +z), Room3DView wired to groups with recursive raycast + selection emissive, unit tests for all 11 categories. 221 unit tests.
 
+- **Batch-2 engine fixes (A3, 78dbcff)**: coffin-position sideDist capped at 1500mm with "(heuristic)" tag; furniture xMm/yMm bounded ±100_000 (schema); arrow-nudge undo coalesced within 300ms so a held key cannot flush the 50-step stack (one undo reverts the whole burst). 231 unit tests, non-author review APPROVE.
+
 ## In progress
 
-- **Batch-1 fixes (a2dde2e)**: P0 findFreeSpot placement (add/dup), findings labels + ruleId dedupe, catalog fetch cache + sheet auto-close on add, 3d-orbit settle-poll, audit/full-audit.md. 227 unit, 36 e2e.
+- **A4 api hardening (task-43-api, rebased 8666141)**: style + deterministic findings moved inside the UNTRUSTED block, LlmResponseSchema caps mirroring FengShuiReport + merged-report Zod parse with degraded fallback, check-before-charge rate limits, turnstile 12s timeout, NaN env guards, api:dev --env-file-if-exists. 232 unit. Awaiting non-author review.
 
 ## Approved, awaiting merge
 
