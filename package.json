@@ -13,7 +13,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "catalog:validate": "tsx scripts/validate-catalog.ts",
-    "api:dev": "tsx api/server.ts"
+    "api:dev": "tsx api/server.ts",
+    "ci": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {
     "konva": "^9.3.16",

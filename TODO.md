@@ -87,7 +87,7 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.pw-browsers" npx playwright test
 
 ## Worker allocation rules (current)
 
-- **Glimmer 1.5** (`colab-glimmer/glimmer_1_5`): vision-capable (beats Qwen on OSWorld 32.1 vs 17.2, VideoMME 66.0 vs 62.8, DeepSWE 74.1 vs 63.0) — give it visual QA, engine work (constraints/snapping/schema), e2e specs, backend. Weak on open-ended design taste.
-- **Qwen 4** (`atomic/active`): frontend pixel work — canvas interaction, panels, 3D view tweaks.
-- Max 4 concurrent, one worktree + branch each, disjoint write scopes on the board, lead reviews every diff before merge, one retry cap per task.
+- **Qwen 4** (`atomic/active`): ALL worker tasks — frontend pixel work, engine work, api, e2e, visual QA. Glimmer is no longer available; do not dispatch to colab-glimmer.
+- Max 4 concurrent, one worktree + branch each, disjoint write scopes, lead reviews every diff before merge, one retry cap per task. Author is never the reviewer (AGENTS.md).
+- Workers die silently: verify every commit yourself (git show --stat, read the diff, re-run gates in its worktree). Never trust a summary.
 - **Keep this TODO.md updated on every merge.**
