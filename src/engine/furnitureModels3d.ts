@@ -140,14 +140,29 @@ const BUILDERS: Record<FurnitureCategory, Builder> = {
   other,
 };
 
+// Deterministic per-instance tint so two items of one category never share the
+// exact same hex. FNV-1a over the instanceId gives a factor in [0.96, 1.04];
+// seeded by id (not Math.random) so colors survive scene rebuilds and
+// selection changes. No id (unit tests, non-interactive callers) -> 1.
+export function jitterFactor(instanceId?: string): number {
+  if (!instanceId) return 1;
+  let h = 2166136261;
+  for (let i = 0; i < instanceId.length; i++) {
+    h ^= instanceId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 0.96 + (0.08 * (h >>> 0)) / 4294967296;
+}
+
 export function buildFurnitureModel(
   category: FurnitureCategory,
   wM: number,
   hM: number,
   dM: number,
   baseHex: number,
+  instanceId?: string,
 ): THREE.Group {
   const g = new THREE.Group();
-  BUILDERS[category](g, wM, hM, dM, new THREE.Color(baseHex));
+  BUILDERS[category](g, wM, hM, dM, new THREE.Color(baseHex).multiplyScalar(jitterFactor(instanceId)));
   return g;
 }

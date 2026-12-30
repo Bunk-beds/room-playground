@@ -1,6 +1,17 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { buildFurnitureModel } from "@/engine/furnitureModels3d";
+import { buildFurnitureModel, jitterFactor } from "@/engine/furnitureModels3d";
+
+const meshColors = (g: THREE.Group) => {
+  const out: number[] = [];
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const c = (m.material as THREE.MeshStandardMaterial).color;
+    out.push(c.r, c.g, c.b);
+  });
+  return out;
+};
 
 // One realistic case per category: bbox fit + base at y=0 + part count.
 const CASES = [
@@ -40,4 +51,43 @@ describe("buildFurnitureModel", () => {
       });
     });
   }
+});
+
+describe("per-instance color jitter", () => {
+  const BASE = 0xc8dbe8;
+
+  it("jitterFactor stays within +/-4% for many ids", () => {
+    for (let i = 0; i < 2000; i++) {
+      const f = jitterFactor(`item-${i}`);
+      expect(f).toBeGreaterThanOrEqual(0.96 - 1e-9);
+      expect(f).toBeLessThanOrEqual(1.04 + 1e-9);
+    }
+  });
+
+  it("same id yields the same factor and identical colors across builds", () => {
+    const f1 = jitterFactor("bed-alpha");
+    expect(jitterFactor("bed-alpha")).toBe(f1);
+    const a = meshColors(buildFurnitureModel("bed", 1.6, 0.55, 2.0, BASE, "bed-alpha"));
+    const b = meshColors(buildFurnitureModel("bed", 1.6, 0.55, 2.0, BASE, "bed-alpha"));
+    expect(b).toEqual(a);
+  });
+
+  it("different ids of the same category get different colors", () => {
+    const seen = new Set<string>();
+    for (const id of ["bed-1", "bed-2", "bed-3", "bed-4"]) {
+      seen.add(meshColors(buildFurnitureModel("bed", 1.6, 0.55, 2.0, BASE, id)).join(","));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it("jittered build scales every channel by exactly the factor vs unjittered", () => {
+    const id = "bed-jitter";
+    const f = jitterFactor(id);
+    const plain = meshColors(buildFurnitureModel("sofa", 2.2, 0.85, 0.9, BASE));
+    const jittered = meshColors(buildFurnitureModel("sofa", 2.2, 0.85, 0.9, BASE, id));
+    expect(plain).not.toEqual(jittered);
+    for (let i = 0; i < plain.length; i++) {
+      expect(jittered[i]! / plain[i]!).toBeCloseTo(f, 5);
+    }
+  });
 });

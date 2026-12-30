@@ -184,9 +184,10 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     }
     controls.update();
 
-    // Lighting
-    scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.65 : 0.78));
-    const dir = new THREE.DirectionalLight(0xffffff, dark ? 0.75 : 0.85);
+    // Lighting: bright enough that pale furniture hexes read clearly through
+    // the translucent walls at the default camera, in both themes.
+    scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.95 : 1.0));
+    const dir = new THREE.DirectionalLight(0xffffff, dark ? 0.85 : 0.9);
     dir.position.set(cx + span, span * 1.6, cz + span * 0.8);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -272,7 +273,10 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
           map: tex,
           roughness: 0.85,
           transparent: true,
-          opacity: 0.55,
+          // Low opacity: the wall tints everything behind it, and at 0.55 the
+          // dark light-mode wall turned pale furniture grey. Edge lines keep
+          // the room readable even when the wall is nearly ghosted out.
+          opacity: 0.3,
         }),
       );
       mesh.position.set((wl.startMm.x + wl.endMm.x) / (2 * M), wallH / 2, (wl.startMm.y + wl.endMm.y) / (2 * M));
@@ -404,6 +408,7 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
         hMm / M,
         item.depthMm / M,
         CAT_HEX[item.category] ?? CAT_HEX.other,
+        item.instanceId,
       );
       // Models have their base at y=0, so no half-height offset like the old box.
       // On a sloped floor furniture sits on the tilted plane; rugs and mirrors
