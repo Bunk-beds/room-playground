@@ -84,7 +84,8 @@ an optional LLM review (visual balance, zoning, style alignment; 0–30) and
 returns a `FengShuiReport`. Always HTTP 200 on valid input, 400 on bad
 body/schema. See `docs/contracts/api.md` for the full contract.
 
-Configuration (`.env.example`):
+Configuration (`.env.example`). `npm run api:dev` loads `.env` automatically
+(`tsx --env-file-if-exists=.env`), so the values below take effect as-is:
 
 | Variable | Purpose |
 |---|---|

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AnalyzeRequestSchema,
+  FengShuiReportSchema,
   MAX_REQUEST_BODY_BYTES,
   type AnalyzeRequest,
   type FengShuiReport,
@@ -9,16 +10,18 @@ import { buildAnalyzePrompt } from "./promptBuilder";
 
 import { clamp } from "@/engine/geometry";
 
+// Caps mirror FengShuiFindingSchema / FengShuiRecommendationSchema so an
+// oversized LLM reply can never reach the client unclamped.
 const LlmFindingSchema = z.object({
   severity: z.enum(["critical", "warning", "positive"]),
-  title: z.string(),
-  explanation: z.string(),
-  targetItemIds: z.array(z.string()),
+  title: z.string().max(200),
+  explanation: z.string().max(1000),
+  targetItemIds: z.array(z.string()).max(40),
 });
 const LlmRecommendationSchema = z.object({
-  priority: z.number().int(),
-  action: z.string(),
-  targetItemIds: z.array(z.string()),
+  priority: z.number().int().min(1),
+  action: z.string().max(500),
+  targetItemIds: z.array(z.string()).max(40),
 });
 const LlmResponseSchema = z.object({
   visualBalanceAi: z.number().int().min(0).max(10),
@@ -48,33 +51,45 @@ function degradedReport(req: AnalyzeRequest): FengShuiReport {
   };
 }
 
+function envNumber(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) ? value : fallback;
+}
+
 function overLimit(ip: string): boolean {
   const now = Date.now();
-  const ipLimit = Number(process.env.IP_RATE_LIMIT_PER_HOUR ?? 10);
   const entry = ipWindows.get(ip);
-  if (!entry || now - entry.windowStart >= 3600_000) {
-    ipWindows.set(ip, { count: 1, windowStart: now });
-  } else {
-    entry.count += 1;
-  }
-  const ipCount = ipWindows.get(ip)!.count;
+  const fresh = !entry || now - entry.windowStart >= 3600_000;
   const today = new Date().toISOString().slice(0, 10);
+  const dailyCount = dailyCounter?.date === today ? dailyCounter.count : 0;
+  // Check before charging: an over-limit request must not burn the shared
+  // daily budget, or one flooded IP could degrade every other client.
+  if ((fresh ? 0 : entry!.count) >= envNumber("IP_RATE_LIMIT_PER_HOUR", 10) ||
+      dailyCount >= envNumber("DAILY_ANALYZE_BUDGET_CAP", 200)) return true;
+  if (fresh) ipWindows.set(ip, { count: 1, windowStart: now });
+  else entry!.count += 1;
   if (!dailyCounter || dailyCounter.date !== today) dailyCounter = { date: today, count: 0 };
   dailyCounter.count += 1;
-  const dailyCap = Number(process.env.DAILY_ANALYZE_BUDGET_CAP ?? 200);
-  return ipCount > ipLimit || dailyCounter.count > dailyCap;
+  return false;
 }
 
 async function verifyTurnstile(token: unknown): Promise<boolean> {
   if (typeof token !== "string" || !token) return false;
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: token }),
-  });
-  if (!res.ok) return false;
-  const data = (await res.json()) as { success?: boolean };
-  return data.success === true;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: token }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { success?: boolean };
+    return data.success === true;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function callLlm(req: AnalyzeRequest): Promise<z.infer<typeof LlmResponseSchema> | null> {
@@ -148,33 +163,35 @@ export async function handleAnalyze(req: {
 
     const { ergonomics, formSchool, findings } = parsed.deterministic;
     const ai = llm.visualBalanceAi + llm.zoningAi + llm.styleAlignmentAi;
-    return {
-      status: 200,
-      json: {
-        engineVersion: "analyze-api/1.0",
-        degraded: false,
-        totalScore: clamp(ergonomics + formSchool + ai, 1, 100),
-        breakdown: {
-          ergonomics,
-          formSchool,
-          visualBalanceAi: llm.visualBalanceAi,
-          zoningAi: llm.zoningAi,
-          styleAlignmentAi: llm.styleAlignmentAi,
-        },
-        findings: [
-          ...findings,
-          ...(llm.findings ?? []).map((f) => ({
-            ruleId: `ai.${f.severity}`,
-            source: "ai" as const,
-            severity: f.severity,
-            title: f.title,
-            explanation: f.explanation,
-            affectedItemIds: f.targetItemIds,
-          })),
-        ],
-        recommendations: [...(llm.recommendations ?? [])].sort((a, b) => a.priority - b.priority),
-      } satisfies FengShuiReport,
+    const merged: FengShuiReport = {
+      engineVersion: "analyze-api/1.0",
+      degraded: false,
+      totalScore: clamp(ergonomics + formSchool + ai, 1, 100),
+      breakdown: {
+        ergonomics,
+        formSchool,
+        visualBalanceAi: llm.visualBalanceAi,
+        zoningAi: llm.zoningAi,
+        styleAlignmentAi: llm.styleAlignmentAi,
+      },
+      findings: [
+        ...findings,
+        ...(llm.findings ?? []).map((f) => ({
+          ruleId: `ai.${f.severity}`,
+          source: "ai" as const,
+          severity: f.severity,
+          title: f.title,
+          explanation: f.explanation,
+          affectedItemIds: f.targetItemIds,
+        })),
+      ],
+      recommendations: [...(llm.recommendations ?? [])].sort((a, b) => a.priority - b.priority),
     };
+    // Last trust-boundary check: only a schema-valid report reaches the client.
+    const report = FengShuiReportSchema.safeParse(merged);
+    return report.success
+      ? { status: 200, json: report.data }
+      : { status: 200, json: degradedReport(parsed) };
   } catch {
     return parsed
       ? { status: 200, json: degradedReport(parsed) }
