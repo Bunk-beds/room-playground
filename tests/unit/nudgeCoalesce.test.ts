@@ -1,11 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-// App.tsx transitively imports konva, whose node build requires the native
-// canvas package; stub it since we only exercise the pure coalesce helper.
-vi.mock("konva", () => ({ default: {} }));
-vi.mock("react-konva", () => ({ Stage: () => null, Layer: () => null }));
-
-import { nudgePushesHistory } from "@/App";
+import { nudgePushesHistory } from "@/state/nudge";
 
 describe("arrow-nudge undo coalescing", () => {
   it("does not push a new undo entry within 300ms of the previous nudge", () => {

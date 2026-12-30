@@ -19,6 +19,7 @@ import {
   upsertBoard,
   type StoredBoard,
 } from "@/state/persistence";
+import { nudgePushesHistory } from "@/state/nudge";
 import { nextInstanceId, useRoomStore } from "@/state/roomStore";
 import { BoardsModal } from "@/components/BoardsModal";
 import { CatalogSidebar } from "@/components/CatalogSidebar";
@@ -63,12 +64,7 @@ function themeFromStorage(): "light" | "dark" {
   }
 }
 
-// Arrow nudges inside this window coalesce into a single undo entry, so a
-// held arrow key cannot flush the whole history stack.
-const NUDGE_COALESCE_MS = 300;
-// eslint-disable-next-line react-refresh/only-export-components -- exported only so the pure coalesce decision stays unit-testable
-export const nudgePushesHistory = (lastNudgeAt: number, now: number): boolean =>
-  now - lastNudgeAt >= NUDGE_COALESCE_MS;
+
 
 export default function App() {
   const [initial] = useState(() => initialBoard());

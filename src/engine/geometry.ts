@@ -120,12 +120,14 @@ export function polygonsOverlap(a: Pt[], b: Pt[]): boolean {
   return true;
 }
 
-function ptSegDist(p: Pt, a: Pt, b: Pt): number {
+/** Closest point on segment ab to p, plus the distance (a degenerate ab yields a). */
+export function closestOnSegment(p: Pt, a: Pt, b: Pt): { point: Pt; dist: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
   const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  const point = { x: a.x + t * dx, y: a.y + t * dy };
+  return { point, dist: Math.hypot(p.x - point.x, p.y - point.y) };
 }
 
 /** Minimum edge-to-edge distance between two polygons (0 when overlapping). */
@@ -138,9 +140,9 @@ export function minGapMm(a: Pt[], b: Pt[]): number {
       const p = poly[i]!;
       const q = poly[(i + 1) % poly.length]!;
       for (let j = 0; j < other.length; j++) {
-        best = Math.min(best, ptSegDist(p, other[j]!, other[(j + 1) % other.length]!));
-        best = Math.min(best, ptSegDist(q, other[j]!, other[(j + 1) % other.length]!));
-        best = Math.min(best, ptSegDist(other[j]!, p, q));
+        best = Math.min(best, closestOnSegment(p, other[j]!, other[(j + 1) % other.length]!).dist);
+        best = Math.min(best, closestOnSegment(q, other[j]!, other[(j + 1) % other.length]!).dist);
+        best = Math.min(best, closestOnSegment(other[j]!, p, q).dist);
       }
     }
   }

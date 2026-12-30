@@ -1,23 +1,16 @@
 import type { PlacedFurniture, RoomPlan } from "@/types/room";
-import { furnitureCorners, type Pt } from "@/engine/geometry";
+import { closestOnSegment, furnitureCorners, type Pt } from "@/engine/geometry";
 
 /** Closest points between segments ab and cd, plus their distance. */
 export function segSegClosest(a: Pt, b: Pt, c: Pt, d: Pt): { pa: Pt; pb: Pt; dist: number } {
   // sample-free exact solution: test the 4 endpoint-to-segment projections
   const candidates: { pa: Pt; pb: Pt; dist: number }[] = [];
-  const proj = (p: Pt, s: Pt, t: Pt): Pt => {
-    const dx = t.x - s.x;
-    const dy = t.y - s.y;
-    const len2 = dx * dx + dy * dy || 1;
-    const u = Math.max(0, Math.min(1, ((p.x - s.x) * dx + (p.y - s.y) * dy) / len2));
-    return { x: s.x + u * dx, y: s.y + u * dy };
-  };
   for (const p of [a, b]) {
-    const q = proj(p, c, d);
+    const q = closestOnSegment(p, c, d).point;
     candidates.push({ pa: p, pb: q, dist: Math.hypot(p.x - q.x, p.y - q.y) });
   }
   for (const q of [c, d]) {
-    const p = proj(q, a, b);
+    const p = closestOnSegment(q, a, b).point;
     candidates.push({ pa: p, pb: q, dist: Math.hypot(p.x - q.x, p.y - q.y) });
   }
   // true segment-segment closest approach can also occur interior-interior only
@@ -38,7 +31,7 @@ export function segSegClosest(a: Pt, b: Pt, c: Pt, d: Pt): { pa: Pt; pb: Pt; dis
     }
   } else {
     // parallel: project c onto ab
-    const p = proj(c, a, b);
+    const p = closestOnSegment(c, a, b).point;
     candidates.push({ pa: p, pb: c, dist: Math.hypot(p.x - c.x, p.y - c.y) });
   }
   let best = candidates[0]!;
