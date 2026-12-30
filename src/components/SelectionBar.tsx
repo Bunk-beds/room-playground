@@ -40,10 +40,13 @@ export function SelectionBar({ item, units, onRotate, onSetRotation, onAlignWall
       role="toolbar"
       aria-label="Selected item controls"
     >
+      {/* no width cap: the bar has room at desktop widths, and at narrow
+          widths flex-wrap keeps the layout stable; the title tooltip covers
+          any label that still does not fit */}
       <span
         title={item.label}
         style={{
-          maxWidth: 120,
+          minWidth: 0,
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",

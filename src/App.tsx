@@ -83,10 +83,18 @@ export default function App() {
   const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [showGrid, setShowGrid] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pushToast = useCallback((msg: string) => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, msg }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2400);
+    // coalesce an identical message into the existing newest toast instead of
+    // stacking duplicates; its dismissal timer restarts from now
+    setToasts((t) => {
+      const last = t[t.length - 1];
+      const same = last !== undefined && last.msg === msg;
+      const id = same ? last.id : Date.now() + Math.random();
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 2400);
+      return same ? t : [...t.slice(-2), { id, msg }];
+    });
   }, []);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);

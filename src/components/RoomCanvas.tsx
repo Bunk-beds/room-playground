@@ -1116,11 +1116,21 @@ export function RoomCanvas({
               // label nearly impossible to click between characters
               const hitW = text.length * 90 * 0.55 + 40;
               const hitH = 90 * 1.7;
+              // clamp the label inside the visible stage so it never renders
+              // off-canvas on narrow viewports (e.g. tablet). Konva Text has
+              // no width set, so it draws from its left edge: the label spans
+              // [anchor, anchor + text extent], not a centred box. Math.max
+              // guards against an inverted range when text exceeds the stage.
+              const tw = text.length * 90 * 0.55 * view.scale;
+              const th = 90 * 1.2 * view.scale;
+              const pad = 8;
+              const cx = Math.min(Math.max(pos.x * view.scale + view.x, pad), Math.max(size.w - tw - pad, pad));
+              const cy = Math.min(Math.max(pos.y * view.scale + view.y, pad), Math.max(size.h - th - pad, pad));
               return (
                 <Group
                   key={`${w.wallId}-label`}
-                  x={pos.x}
-                  y={pos.y}
+                  x={(cx - view.x) / view.scale}
+                  y={(cy - view.y) / view.scale}
                   onClick={(e) => {
                     e.cancelBubble = true;
                     startLengthEdit(w.wallId);
