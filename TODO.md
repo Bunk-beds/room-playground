@@ -49,11 +49,13 @@
 
 - **3D furniture models (task-37, 91a4c1a)**: procedural group models for all 11 categories in `src/engine/furnitureModels3d.ts` (bbox-fit, base y=0, front +z), Room3DView wired to groups with recursive raycast + selection emissive, unit tests for all 11 categories. 221 unit tests.
 
+- **Batch-2 api hardening (A4, 8c90eb4)**: context.style + deterministic findings moved inside the UNTRUSTED_USER_TEXT block; LlmFinding/LlmRecommendation caps mirror FengShuiReport; merged report Zod-validated with degraded fallback; rate limits check-before-charge (over-limit requests no longer burn the daily budget; limit N now means N/hour inclusive); turnstile 12s AbortController timeout; NaN env guards; `api:dev` loads .env via tsx --env-file-if-exists. 236 unit tests.
+
 - **Batch-2 engine fixes (A3, 78dbcff)**: coffin-position sideDist capped at 1500mm with "(heuristic)" tag; furniture xMm/yMm bounded ±100_000 (schema); arrow-nudge undo coalesced within 300ms so a held key cannot flush the 50-step stack (one undo reverts the whole burst). 231 unit tests, non-author review APPROVE.
 
 ## In progress
 
-- **A4 api hardening (task-43-api, rebased 8666141)**: style + deterministic findings moved inside the UNTRUSTED block, LlmResponseSchema caps mirroring FengShuiReport + merged-report Zod parse with degraded fallback, check-before-charge rate limits, turnstile 12s timeout, NaN env guards, api:dev --env-file-if-exists. 232 unit. Awaiting non-author review.
+(none — wave 2 dispatching on lead go)
 
 ## Approved, awaiting merge
 
