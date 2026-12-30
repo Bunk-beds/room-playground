@@ -68,6 +68,14 @@
 - Boards are localStorage-only (no cloud sync); `#plan=` URLs grow on furnished rooms.
 - Konva chunk ~307KB; code-split already done, further splitting = diminishing returns.
 
+
+## Quality workflow (see AGENTS.md — the constitution)
+
+- Author ≠ reviewer on every diff (`ponytail-review` + `antislop-code`/`antislop-ui` + bug list); reviewer re-runs gates in the merged tree.
+- Evidence, not claims: diff stat + exact gate output + screenshot path for UI. Red test before fix; a red test on main is P0.
+- Locked decisions live in `AGENTS.md` (append-only). Small diffs (~4 files / ~300 lines max); no debug hooks on main; no `git add -A` in dirty worktrees.
+- Fresh-eyes audit (`ponytail-audit` + `impeccable`) every ~5 features; P0/P1 before new features.
+
 ## Gates (run after every merge)
 
 ```sh
