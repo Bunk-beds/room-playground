@@ -86,14 +86,20 @@ export default function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pushToast = useCallback((msg: string) => {
     // coalesce an identical message into the existing newest toast instead of
-    // stacking duplicates; its dismissal timer restarts from now
+    // stacking duplicates; its dismissal timer restarts from now. Distinct
+    // messages keep their own timer: cancelling a shared ref here would strand
+    // the earlier toast on screen forever.
     setToasts((t) => {
       const last = t[t.length - 1];
       const same = last !== undefined && last.msg === msg;
-      const id = same ? last.id : Date.now() + Math.random();
-      clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 2400);
-      return same ? t : [...t.slice(-2), { id, msg }];
+      if (same) {
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToasts((x) => x.filter((y) => y.id !== last.id)), 2400);
+        return t;
+      }
+      const id = Date.now() + Math.random();
+      setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 2400);
+      return [...t.slice(-2), { id, msg }];
     });
   }, []);
   const [showCustomModal, setShowCustomModal] = useState(false);

@@ -32,4 +32,17 @@ test.describe("task-44 UI fixes", () => {
     // toast expires and mask the duplicate stack
     expect(await page.locator(".toast").count(), "duplicate toast must coalesce").toBe(1);
   });
+
+  test("toasts with different messages each dismiss on their own timer", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
+    await expect(page.locator(".catalog-item").first()).toBeVisible();
+    await page.getByRole("button", { name: /MALM bed/i }).first().click();
+    await page.getByRole("button", { name: "+ Add furniture" }).click();
+    await expect(page.locator(".catalog-item").first()).toBeVisible();
+    await page.getByRole("button", { name: /LEIRVIK/i }).first().click();
+    expect(await page.locator(".toast").count(), "both distinct toasts show").toBe(2);
+    await page.waitForTimeout(2600);
+    expect(await page.locator(".toast").count(), "every toast dismisses on its own timer").toBe(0);
+  });
 });
