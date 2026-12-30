@@ -22,6 +22,14 @@ test.describe("print / save pdf", () => {
     // the modal closes so the print document is the only visible content
     await expect(page.getByRole("dialog", { name: "Share and export" })).toHaveCount(0);
 
+    // A second print with an unchanged plan must still fire: the stage data URL
+    // is identical, so the image state alone cannot signal "print again"
+    await page.getByRole("button", { name: "Share / Export" }).click();
+    await page.getByRole("button", { name: "Print or save the plan as PDF" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printCalls: number }).printCalls))
+      .toBe(2);
+
     const doc = page.locator(".print-doc");
     await expect(doc.locator("h1")).toHaveText("Untitled board");
     await expect(doc).toContainText("m²");

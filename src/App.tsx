@@ -107,6 +107,7 @@ export default function App() {
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [printImage, setPrintImage] = useState<string | null>(null);
+  const [printNonce, setPrintNonce] = useState(0);
   const stageRef = useRef<Konva.Stage | null>(null);
   const lastNudgeAt = useRef(0);
 
@@ -310,10 +311,11 @@ export default function App() {
     [plan, deterministic, actions, pushToast],
   );
 
-  // window.print runs after the print document has rendered.
+  // window.print runs after the print document has rendered. The nonce makes
+  // a repeated print fire again even when the stage data URL is identical.
   useEffect(() => {
     if (printImage) window.print();
-  }, [printImage]);
+  }, [printImage, printNonce]);
 
   return (
     <>
@@ -507,6 +509,7 @@ export default function App() {
           onImport={actions.setPlan}
           onPrint={(image) => {
             setPrintImage(image);
+            setPrintNonce((n) => n + 1);
             setShowShareModal(false);
           }}
           onClose={() => setShowShareModal(false)}
