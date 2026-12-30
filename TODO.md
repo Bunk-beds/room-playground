@@ -57,9 +57,11 @@
 
 - **Batch-2 engine fixes (A3, 78dbcff)**: coffin-position sideDist capped at 1500mm with "(heuristic)" tag; furniture xMm/yMm bounded ±100_000 (schema); arrow-nudge undo coalesced within 300ms so a held key cannot flush the 50-step stack (one undo reverts the whole burst). 231 unit tests, non-author review APPROVE.
 
+- **3D legibility polish (A10, 7b87787)**: wall opacity 0.55 to 0.3 + ambient/directional light lift so pale catalog hexes read at the default camera in both themes; per-instance seeded color jitter (FNV-1a of instanceId, factor 0.96-1.04) so duplicates differ but survive scene rebuilds; bbox invariant + 15 unit tests on furnitureModels3d. 243 unit tests, non-author review APPROVE.
+
 ## In progress
 
-(none — wave 2 dispatching on lead go)
+- A9 print export + score-delta toast (task-49-print, b4ab498 + 61ace4c): awaiting non-author review, then merge.
 
 ## Approved, awaiting merge
 
