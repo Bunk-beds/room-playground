@@ -4,7 +4,7 @@ import type { CatalogItem, PlacedFurniture, RoomPlan } from "@/types/room";
 import { detectCollisions } from "@/engine/geometry";
 import { evaluateRoomDeterministic } from "@/engine/fengShuiRules";
 import { scoreDeltaLabel } from "@/engine/scoreDelta";
-import { findFreeSpot } from "@/engine/placement";
+import { findFreeSpot, wallGapMm } from "@/engine/placement";
 import { ROOM_PRESETS, createRectangleRoom, type RoomPresetKey } from "@/engine/roomPresets";
 import { floorCoverage, roomAreaMm2 } from "@/engine/measure";
 import { DEFAULT_SKIRTING_MM, nearestWall, stopAtWall } from "@/engine/placement";
@@ -426,6 +426,7 @@ export default function App() {
           <SelectionBar
             item={selected}
             units={plan.unitsDisplay}
+            wallGapMm={wallGapMm(plan, selected)}
             onRotate={(delta) => actions.rotateFurniture(selected.instanceId, delta)}
             onSetRotation={(deg) => actions.updateFurniture(selected.instanceId, { rotationDeg: deg }, true)}
             onAlignWall={() => {
