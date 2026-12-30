@@ -61,6 +61,8 @@
 
 - **Print export + score-delta toast (A9, 6cda12f)**: Share/Export gains Print / Save PDF (Konva stage raster at 2x into a print-only document with title, area and W x D; print CSS hides the app out-of-flow so the canvas never collapses to 0x0); moving or rotating in 2D/3D toasts the ergonomics delta via pure scoreDeltaLabel; repeat print with an unchanged plan fires again via a request nonce. 247 unit tests, print/score-toast e2e included.
 - **Skirting wall-gap indicator (W3-A, ac4b2f3 + c6451f0)**: pure `wallGapMm(plan, item)` (rotation-aware, skirting-face aware, clamped at 0); canvas pill "X from wall" under the selected item and a SelectionBar "wall gap: X" line, both hidden when flush (gap <= 1mm) or exempt (rug/mirror); App wiring included. 253 unit tests, wall-gap e2e covers flush / gap / exempt states.
+- **2D drag-rotate UX (W3-C, 2cc919a)**: hover on the selected item's rotate badge shows a dashed degree ring + counter-rotated "Drag to rotate" hint (keyboard path via SelectionBar rotate buttons untouched); badge drag keeps the 15-deg magnetic snap and the live readout; ResizeObserver ignores 0x0 measurements (Konva zero-canvas crash class under parallel e2e load). 253 unit tests, rotate-badge e2e (grab cursor + snap-to-90).
+
 
 
 ## In progress
@@ -74,7 +76,7 @@
 ## Backlog (priority order)
 
 3. **Feature-rich extras (pick up as time allows)** *(waves 1-2 shipped: align-to-wall, area label, open plan + studio presets, print export; dim snapping skipped, no furniture resize path)*: remaining candidates = more presets (L-shaped already exists), room-type labels. Rotate-toast consistency gap: SelectionBar rotate buttons, R key and the 2D rotate handle change the score without a toast while 3D rotate toasts; wire or drop deliberately if the inconsistency bothers anyone.
-4. **Backlog notes**: roomStore.ts:108 inline modulo → `normalizeDeg` from elementEdit (one-liner, fold into next state-touching merge); api/analyze.ts redundant spread + apiHelpers mock dedupe (from w-audit-api, deferred — api owner attention); A8 reviewer optional helper moves.; Konva mount races to 0x0 under parallel e2e load (print.spec fails only in parallel suites, passes standalone and serial; main green 2/2) — fold a 2-line zero-size guard into W3-C, which touches RoomCanvas anyway
+4. **Backlog notes**: roomStore.ts:108 inline modulo → `normalizeDeg` from elementEdit (one-liner, fold into next state-touching merge); api/analyze.ts redundant spread + apiHelpers mock dedupe (from w-audit-api, deferred — api owner attention); A8 reviewer optional helper moves.; W3-A reviewer ceiling: wallGapMm ignores floor slope (measures base footprint while clamp uses the tilted silhouette — same ceiling in nearestWallGap); a zero-wall plan reports gap 0 which conflates "no walls" with flush; the canvas gap pill sits 120mm below the lowest corner and can overlap the bottom wall
 5. **Ponytail-audit remainder**: DONE (cleanup batch, task-39). lz-string → CompressionStream stays REJECTED by lead (sync hash contract load-bearing at startup + e2e).
 
 ## Known trade-offs (won't fix unless asked)
