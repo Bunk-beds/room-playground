@@ -227,10 +227,14 @@ export function RoomCanvas({
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
+      // A 0x0 measurement (seen under parallel e2e load) crashes the Konva
+      // stage redraw with "canvas with width or height of 0"; keep the last
+      // good size instead of feeding zero into the Stage.
+      if (el.clientWidth <= 0 || el.clientHeight <= 0) return;
       setSize({ w: el.clientWidth, h: el.clientHeight });
     });
     ro.observe(el);
-    setSize({ w: el.clientWidth, h: el.clientHeight });
+    if (el.clientWidth > 0 && el.clientHeight > 0) setSize({ w: el.clientWidth, h: el.clientHeight });
     // Safari on macOS zooms the whole page on trackpad pinch and fires `gesture*`
     // events instead of wheel; block that so pinching over the canvas never
     // blows up the UI (items "get really big") while dragging/navigating.
@@ -519,6 +523,8 @@ export function RoomCanvas({
   }, [plan.furniture, selectedId]);
 
   const [hoverId, setHoverId] = useState<string | null>(null);
+  // which selected item's rotate badge is hovered (ring + hint affordance)
+  const [badgeHoverId, setBadgeHoverId] = useState<string | null>(null);
   const addedSeen = useRef<Set<string>>(new Set());
   const selectedItem = plan.furniture.find((f) => f.instanceId === selectedId) ?? null;
   const activeItem = useMemo(() => {
@@ -721,8 +727,15 @@ export function RoomCanvas({
               shadowOffsetY={3}
               hitStrokeWidth={80}
               draggable
-              onMouseEnter={() => setCursor("grab")}
-              onMouseLeave={() => setCursor("")}
+              onMouseEnter={() => {
+                setBadgeHoverId(item.instanceId);
+                setCursor("grab");
+              }}
+              onMouseLeave={() => {
+                // keep the ring while the badge drag is still in flight
+                if (!xfDragRef.current) setBadgeHoverId(null);
+                setCursor("");
+              }}
               onClick={(e) => {
                 e.cancelBubble = true;
               }}
@@ -754,6 +767,25 @@ export function RoomCanvas({
               verticalAlign="middle"
               listening={false}
             />
+            {/* hover affordance: dashed degree ring + hint so the badge reads
+                as "rotates", not "moves"; counter-rotated to stay upright */}
+            {badgeHoverId === item.instanceId && (
+              <Group x={0} y={-(item.depthMm / 2 + 330)} rotation={-item.rotationDeg} listening={false}>
+                <Circle radius={170} stroke={pal.select} strokeWidth={10} dash={[28, 22]} opacity={0.7} />
+                <Text
+                  x={-350}
+                  y={-330}
+                  width={700}
+                  height={100}
+                  text="Drag to rotate"
+                  fontSize={75}
+                  fill={pal.label}
+                  align="center"
+                  verticalAlign="middle"
+                  listening={false}
+                />
+              </Group>
+            )}
             {/* live angle readout while the badge is being dragged; counter-rotated
                 so the number stays upright as the item turns */}
             {liveTransform && liveTransform.id === item.instanceId && (
