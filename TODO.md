@@ -59,9 +59,11 @@
 
 - **3D legibility polish (A10, 7b87787)**: wall opacity 0.55 to 0.3 + ambient/directional light lift so pale catalog hexes read at the default camera in both themes; per-instance seeded color jitter (FNV-1a of instanceId, factor 0.96-1.04) so duplicates differ but survive scene rebuilds; bbox invariant + 15 unit tests on furnitureModels3d. 243 unit tests, non-author review APPROVE.
 
+- **Print export + score-delta toast (A9, 6cda12f)**: Share/Export gains Print / Save PDF (Konva stage raster at 2x into a print-only document with title, area and W x D; print CSS hides the app out-of-flow so the canvas never collapses to 0x0); moving or rotating in 2D/3D toasts the ergonomics delta via pure scoreDeltaLabel; repeat print with an unchanged plan fires again via a request nonce. 247 unit tests, print/score-toast e2e included.
+
 ## In progress
 
-- A9 print export + score-delta toast (task-49-print, b4ab498 + 61ace4c): awaiting non-author review, then merge.
+(none)
 
 ## Approved, awaiting merge
 
@@ -69,7 +71,7 @@
 
 ## Backlog (priority order)
 
-3. **Feature-rich extras (pick up as time allows)** *(wave 1 shipped: align-to-wall, area label; wave 2 shipped: open plan + studio presets; dim snapping skipped — no furniture resize path)*: remaining candidates = PDF/print export, more presets (L-shaped already exists), room-type labels.
+3. **Feature-rich extras (pick up as time allows)** *(waves 1-2 shipped: align-to-wall, area label, open plan + studio presets, print export; dim snapping skipped, no furniture resize path)*: remaining candidates = more presets (L-shaped already exists), room-type labels. Rotate-toast consistency gap: SelectionBar rotate buttons, R key and the 2D rotate handle change the score without a toast while 3D rotate toasts; wire or drop deliberately if the inconsistency bothers anyone.
 4. **Backlog notes**: roomStore.ts:108 inline modulo → `normalizeDeg` from elementEdit (one-liner, fold into next state-touching merge); api/analyze.ts redundant spread + apiHelpers mock dedupe (from w-audit-api, deferred — api owner attention); A8 reviewer optional helper moves.
 5. **Ponytail-audit remainder**: DONE (cleanup batch, task-39). lz-string → CompressionStream stays REJECTED by lead (sync hash contract load-bearing at startup + e2e).
 
