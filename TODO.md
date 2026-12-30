@@ -47,6 +47,8 @@
 - **Repo hygiene**: vendor code-splitting via Rollup auto-split (manualChunks removed in audit #5; three chunk still lazy), ponytail audits run twice, deps trimmed (@flatten-js/core and @testing-library/react removed).
 - **Ponytail audit 2 cleanup batch** (task-39, 2078ae2): shared `clamp` in geometry.ts replaces four hand-rolled clamps (fengShuiRules, api/analyze, ElementsPanel, designTextures byte-clamp); `export` dropped on internal-only symbols (SnapResult, RoomStoreState, WallSpan, CollisionKind, segmentsIntersect, wallById, ENGINE_VERSION, sideClearanceMm, canonicalId, FurnitureShapeProps, named Room3DView); dead files gone (tests/fixtures/catalog.json, tracked .api-dev.log/.vite-dev.log + `*.log` gitignore); stale vite.config entries removed (*.test.tsx glob, api/node-shims.d.ts coverage exclude); Room3DView now imports `normalizeDeg` from elementEdit and `slopeRad` from slope.ts. lz-string → CompressionStream stays REJECTED (lead: sync hash contract load-bearing at startup + e2e).
 
+- **3D furniture models (task-37, 91a4c1a)**: procedural group models for all 11 categories in `src/engine/furnitureModels3d.ts` (bbox-fit, base y=0, front +z), Room3DView wired to groups with recursive raycast + selection emissive, unit tests for all 11 categories. 221 unit tests.
+
 ## In progress
 
 - (nothing in flight)
