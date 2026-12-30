@@ -44,9 +44,10 @@ export function buildAnalyzePrompt(
 
   const user = [
     `Room polygon vertices (mm): ${vertices}`,
-    `Openings:\n${openings.join("\n") || "(none)"}`,
     `Furniture:\n${furnitureLines.join("\n") || "(none)"}`,
+    // Known limitation: user text containing the delimiter itself can break the fence; body caps and schema validation bound the damage.
     "<<<UNTRUSTED_USER_TEXT",
+    `Openings:\n${openings.join("\n") || "(none)"}`,
     `Context: occupants=${plan.context.occupants} roomType=${plan.context.roomType} style=${plan.context.style}`,
     `Deterministic findings: ${JSON.stringify(deterministic.findings)}`,
     `notes: ${plan.context.notes}`,

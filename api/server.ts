@@ -2,8 +2,8 @@ import { createServer } from "node:http";
 import { MAX_REQUEST_BODY_BYTES } from "@/types/room";
 import { handleAnalyze } from "./analyze";
 
-const envPort = Number(process.env.PORT);
-const port = Number.isFinite(envPort) ? envPort : 3001;
+const rawPort = Number(process.env.PORT?.trim());
+const port = Number.isFinite(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 3001;
 
 const server = createServer((req, res) => {
   const send = (status: number, json: unknown) => {

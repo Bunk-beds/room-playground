@@ -27,8 +27,8 @@ const LlmResponseSchema = z.object({
   visualBalanceAi: z.number().int().min(0).max(10),
   zoningAi: z.number().int().min(0).max(10),
   styleAlignmentAi: z.number().int().min(0).max(10),
-  findings: z.array(LlmFindingSchema).optional(),
-  recommendations: z.array(LlmRecommendationSchema).optional(),
+  findings: z.array(LlmFindingSchema).max(10).optional(),
+  recommendations: z.array(LlmRecommendationSchema).max(20).optional(),
 });
 
 const ipWindows = new Map<string, { count: number; windowStart: number }>();
@@ -52,7 +52,10 @@ function degradedReport(req: AnalyzeRequest): FengShuiReport {
 }
 
 function envNumber(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
+  // Number("") is 0 and finite, so an empty env var must fall back, not lock out.
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -184,7 +187,7 @@ export async function handleAnalyze(req: {
           explanation: f.explanation,
           affectedItemIds: f.targetItemIds,
         })),
-      ],
+      ].slice(0, 100), // FengShuiReportSchema caps findings at 100; never degrade a valid reply over the merge
       recommendations: [...(llm.recommendations ?? [])].sort((a, b) => a.priority - b.priority),
     };
     // Last trust-boundary check: only a schema-valid report reaches the client.
