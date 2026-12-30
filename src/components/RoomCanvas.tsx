@@ -1275,7 +1275,9 @@ export function RoomCanvas({
             ))}
             {/* gap measures for the selected item: dashed line + little box */}
             {[
-              wallGap && { g: wallGap, color: pal.gapWall, key: "gap-wall" },
+              // Skirting pill carries the wall gap for non-exempt items; raw
+              // pill is for exempt items only.
+              wallGap && skirtingGap === null && { g: wallGap, color: pal.gapWall, key: "gap-wall" },
               obstacleGap && { g: obstacleGap, color: pal.gapItem, key: "gap-item" },
             ].map(
               (entry) =>
