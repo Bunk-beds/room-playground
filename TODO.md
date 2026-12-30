@@ -63,6 +63,8 @@
 - **Skirting wall-gap indicator (W3-A, ac4b2f3 + c6451f0)**: pure `wallGapMm(plan, item)` (rotation-aware, skirting-face aware, clamped at 0); canvas pill "X from wall" under the selected item and a SelectionBar "wall gap: X" line, both hidden when flush (gap <= 1mm) or exempt (rug/mirror); App wiring included. 253 unit tests, wall-gap e2e covers flush / gap / exempt states.
 - **2D drag-rotate UX (W3-C, 2cc919a)**: hover on the selected item's rotate badge shows a dashed degree ring + counter-rotated "Drag to rotate" hint (keyboard path via SelectionBar rotate buttons untouched); badge drag keeps the 15-deg magnetic snap and the live readout; ResizeObserver ignores 0x0 measurements (Konva zero-canvas crash class under parallel e2e load). 253 unit tests, rotate-badge e2e (grab cursor + snap-to-90).
 - **Wall-gap pill retirement (W3-C2, 8b6b533)**: the raw distance pill now renders only for placement-exempt items (rug/mirror); for everything else the skirting-aware "X from wall" pill supersedes it (lead ruling). Obstacle-gap pill untouched.
+- **3D walk-through mode (W3-B, be3ec21)**: "Walk" toggle drops the camera to 1.6m eye height; WASD/arrows move on the floor plane, drag-to-look (no pointer-lock, no deps); orbit camera saved on entry and restored exactly on exit; Reset camera ends walk and re-frames; __rpCam3d live in both modes. 3d-walk.spec e2e covers eye height, W movement, drag-look, exact restore, reset-ends-walk.
+
 
 
 
