@@ -562,8 +562,8 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
         look.lastY = e.clientY;
         const cp = Math.cos(look.pitch);
         lookDir.set(-Math.sin(look.yaw) * cp, Math.sin(look.pitch), -Math.cos(look.yaw) * cp);
-        // Steer via the orbit target 1m ahead: OrbitControls.update() then just
-        // lookAt(target), so damping never fights the look direction.
+        // Steer via the orbit target 1m ahead: walk frames do camera.lookAt
+        // (never controls.update()), so damping never fights the look direction.
         controls.target.copy(camera.position).addScaledVector(lookDir, 1);
         return;
       }
