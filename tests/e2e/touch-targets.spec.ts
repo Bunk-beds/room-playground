@@ -7,16 +7,18 @@ async function selectMalMBed(page: import("@playwright/test").Page) {
 }
 
 test.describe("selection bar layout", () => {
-  // One-line design width is 1440 (styles.css ".selection-bar"); below that the
-  // 9-control bar wraps to two lines gracefully, all controls stay visible.
+  // A7 ruling: the full item label takes precedence over the old one-line
+  // layout, so at 1440 the bar may wrap to two lines (Delete on row 2).
+  // All controls stay visible and tappable; the 44px touch-target test below
+  // guards usability. Below 1440 it wraps gracefully, unchanged.
   test.use({ viewport: { width: 1440, height: 900 } });
-  test("selection bar stays one line on desktop", async ({ page }) => {
+  test("selection bar wraps to at most two lines on desktop", async ({ page }) => {
     await selectMalMBed(page);
 
     const bar = page.locator(".selection-bar");
     await expect(bar).toBeVisible();
     const box = (await bar.boundingBox())!;
-    expect(box.height).toBeLessThan(70);
+    expect(box.height).toBeLessThan(130);
   });
 });
 

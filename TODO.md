@@ -76,6 +76,7 @@
 - AI analyze runs in degraded mode without LLM keys (`.env`); rate limiter is in-memory (resets on cold start).
 - Boards are localStorage-only (no cloud sync); `#plan=` URLs grow on furnished rooms.
 - Konva chunk ~307KB; code-split already done, further splitting = diminishing returns.
+- Selection bar may wrap to two lines at 1440 (A7 ruling, decided): the full item label takes precedence over the old one-line layout; Delete wraps to row 2, all controls stay visible and 44px-tappable. `touch-targets.spec.ts` asserts height < 130 instead of one line. Do not re-cap the title to fit one line.
 
 
 ## Quality workflow (see AGENTS.md — the constitution)
