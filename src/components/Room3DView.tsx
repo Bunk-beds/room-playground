@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { FurnitureCategory, RoomPlan } from "@/types/room";
+import type { FurnitureCategory, PlacedFurniture, RoomPlan } from "@/types/room";
 import { floorTexture, wallTexture } from "@/engine/designTextures";
 import { interiorNormal, roomCentroid, roomPolygon, wallSpan } from "@/engine/geometry";
+import { overlappingLabels } from "@/engine/collisionFeedback";
 import { floorDropMm, slopeRad } from "@/engine/slope";
 import { normalizeDeg } from "@/engine/elementEdit";
 import { buildFurnitureModel } from "@/engine/furnitureModels3d";
@@ -43,6 +44,13 @@ const M = 1000; // 1000 mm = 1 Three.js unit (meter)
 
 const ROTATE_DEG_PER_PX = 0.4; // drag sensitivity for selected-furniture rotation (tunable knob)
 
+// Selection and collision tints share the emissive mechanism. The collision
+// red matches the hint chip background so tint and text read as one signal.
+const SELECT_EMISSIVE = 0x0f6b5c;
+const SELECT_EMISSIVE_INTENSITY = 0.22;
+const COLLISION_EMISSIVE = 0xb3261e;
+const COLLISION_EMISSIVE_INTENSITY = 0.55;
+
 const EYE_HEIGHT_M = 1.6; // first-person camera height while walking
 const WALK_SPEED_MPS = 2.2; // walk speed (tunable knob)
 const LOOK_RAD_PER_PX = 0.005; // drag-to-look sensitivity (tunable knob)
@@ -71,6 +79,8 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
   const [ceilingMm, setCeilingMm] = useState(2400);
   const [resetTick, setResetTick] = useState(0);
   const [webglError, setWebglError] = useState<string | null>(null);
+  // Drag-time overlap hint ("Overlaps <label>"), null when nothing overlaps.
+  const [collisionHint, setCollisionHint] = useState<string | null>(null);
   // Keep the camera where the user left it across scene rebuilds (selecting an
   // item, editing the plan, toggling theme); only the Reset camera button re-frames.
   const camRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
@@ -429,10 +439,23 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
     }
 
     // Furniture models (interactive: click to select, drag to move on floor)
+    const setEmissive = (group: THREE.Object3D, hex: number, intensity: number) => {
+      group.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const m = mesh.material as THREE.MeshStandardMaterial;
+        m.emissive.setHex(hex);
+        m.emissiveIntensity = intensity;
+      });
+    };
+    // Restore whatever the selection state asks for (used to unwind a tint).
+    const tintSelected = (group: THREE.Object3D) => {
+      const selected = group.userData.instanceId === selectedId;
+      setEmissive(group, selected ? SELECT_EMISSIVE : 0x000000, selected ? SELECT_EMISSIVE_INTENSITY : 0);
+    };
     const furnitureGroups: THREE.Object3D[] = [];
     for (const item of plan.furniture) {
       const hMm = item.heightMm ?? DEFAULT_HEIGHT_MM[item.category] ?? 800;
-      const isSelected = item.instanceId === selectedId;
       const group = buildFurnitureModel(
         item.category,
         item.widthMm / M,
@@ -454,14 +477,8 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
         // Same tilt sign as the floor group so the base sits flush on the plane.
         group.rotateOnWorldAxis(slopePerp, slopeTilt);
       }
-      group.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const m = mesh.material as THREE.MeshStandardMaterial;
-        m.emissive.setHex(isSelected ? 0x0f6b5c : 0x000000);
-        m.emissiveIntensity = isSelected ? 0.22 : 0;
-      });
       group.userData = { instanceId: item.instanceId, item };
+      tintSelected(group);
       scene.add(group);
       furnitureGroups.push(group);
     }
@@ -503,6 +520,42 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
       | { mesh: THREE.Object3D; offsetX: number; offsetZ: number; moved: boolean }
       | { mesh: THREE.Object3D; moved: boolean; rot: { startDeg: number; startClientX: number; deg: number } }
       | null = null;
+
+    // Live collision feedback while dragging (orbit mode): red tint + hint.
+    // Recomputed only when the rounded position/rotation changes, not per
+    // pointermove event.
+    let feedbackKey: string | null = null;
+    let feedbackGroup: THREE.Object3D | null = null;
+
+    const clearCollisionFeedback = () => {
+      feedbackKey = null;
+      if (feedbackGroup) {
+        tintSelected(feedbackGroup);
+        feedbackGroup = null;
+      }
+      setCollisionHint(null);
+    };
+
+    const updateCollisionFeedback = (group: THREE.Object3D, liveRotDeg: number) => {
+      // ponytail: 10 mm rounding keeps the overlap query off the raw pointermove
+      // path; the drop commit snaps to the grid anyway, so sub-10mm jitter adds
+      // no information. Finer grain only if feedback flickers in use.
+      const xMm = Math.round((group.position.x * M) / 10) * 10;
+      const yMm = Math.round((group.position.z * M) / 10) * 10;
+      const rot = Math.round(liveRotDeg);
+      const key = `${group.userData.instanceId}:${xMm}:${yMm}:${rot}`;
+      if (key === feedbackKey) return;
+      feedbackKey = key;
+      const item = group.userData.item as PlacedFurniture;
+      const labels = overlappingLabels(plan, item, xMm, yMm, rot);
+      if (labels.length > 0) {
+        feedbackGroup = group;
+        setEmissive(group, COLLISION_EMISSIVE, COLLISION_EMISSIVE_INTENSITY);
+        setCollisionHint(labels.join(", "));
+      } else {
+        clearCollisionFeedback();
+      }
+    };
 
     const setPointer = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -572,6 +625,7 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
         dragging.moved = true;
         dragging.rot.deg = normalizeDeg(dragging.rot.startDeg + (e.clientX - dragging.rot.startClientX) * ROTATE_DEG_PER_PX);
         dragging.mesh.rotation.y = -(dragging.rot.deg * Math.PI) / 180;
+        updateCollisionFeedback(dragging.mesh, dragging.rot.deg);
         return;
       }
       setPointer(e);
@@ -579,6 +633,8 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
         dragging.moved = true;
         dragging.mesh.position.x = hitPoint.x + dragging.offsetX;
         dragging.mesh.position.z = hitPoint.z + dragging.offsetZ;
+        const item = dragging.mesh.userData.item as PlacedFurniture;
+        updateCollisionFeedback(dragging.mesh, item.rotationDeg);
       }
     };
 
@@ -592,6 +648,7 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
       dragging = null;
       controls.enabled = true;
       renderer.domElement.style.cursor = "";
+      clearCollisionFeedback();
       const id = d.mesh.userData.instanceId as string;
       cbRef.current.onSelect(id);
       if ("rot" in d) {
@@ -685,6 +742,29 @@ function Room3DView({ plan, selectedId, snapEnabled, dark, onSelect, onMoveCommi
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} aria-label="3D Three.js room view" />
+      {collisionHint && (
+        <div
+          role="status"
+          style={{
+            position: "absolute",
+            // Bottom-centre: the selection bar owns the top band and the FAB
+            // plus iso-controls own the bottom, so this is the clear strip.
+            bottom: 80,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 20,
+            background: "#b3261e",
+            color: "#ffffff",
+            fontSize: 13,
+            fontWeight: 600,
+            padding: "6px 12px",
+            borderRadius: 8,
+            pointerEvents: "none",
+          }}
+        >
+          Overlaps {collisionHint}
+        </div>
+      )}
       <div className="iso-controls" aria-label="3D view controls">
         <button
           aria-label="Walk mode"
